@@ -22,27 +22,65 @@ Kanvis Studio is the standalone editing workbench that powers [Kanvis Video](htt
   <em>Kanvis Studio 3.0 AI 自动剪辑实录预览（点击观看 1080p 高清原片）· Clone 后运行 <code>pnpm start</code> 即可体验内置演示与全屏导出。</em>
 </p>
 
-## 🎬 Kanvis Studio 3.0 演示视频合集
+## 🎬 Kanvis Studio 3.0 演示视频合集（支持页面原地在线播放）
 
-> 以下均为 **Kanvis Studio 3.0（含 AI 自动剪辑 / 50 大口播高级动效 / 全智能体 Skill）** 1080p 高清演示成片，点击任意封面即可观看或下载原片，也可在 [demo-videos-v3 Release](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/tag/demo-videos-v3) 打包获取。
+> 以下均为 **Kanvis Studio 3.0（含 AI 自动剪辑 / 50 大口播高级动效 / 全智能体 Skill）** 演示视频，**可直接在当前页面点击播放（带声音、无需下载）**；如需下载 1080p 无损原片，请前往 [demo-videos-v3 Release](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/tag/demo-videos-v3)。
 
-### 1. AI 自动剪辑实录（3.0 核心能力）
+### 1. AI 自动剪辑实录（WorkBuddy 横屏 · 00:20）
 
-| [![AI 自动剪辑过程演示（WorkBuddy 横屏）](assets/demos/01_ai-auto-edit-workbuddy.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/01_ai-auto-edit-workbuddy.mp4) | [![AI 自动剪辑过程演示（Codex 5 Skill）](assets/demos/02_ai-auto-edit-codex.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/02_ai-auto-edit-codex.mp4) | [![全智能体剪辑 Skill 实战演示](assets/demos/07_v3-agent-editing-skill.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/07_v3-agent-editing-skill.mp4) |
-| :---: | :---: | :---: |
-| [**AI 自动剪辑实录（WorkBuddy）**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/01_ai-auto-edit-workbuddy.mp4)<br /><sub>多轨时间线自动组装 · 00:20</sub> | [**AI 自动剪辑实录（Codex 5 Skill）**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/02_ai-auto-edit-codex.mp4)<br /><sub>Codex Skill 驱动自动剪辑 · 00:19</sub> | [**全智能体剪辑 Skill 实战演示**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/07_v3-agent-editing-skill.mp4)<br /><sub>Agent 端到端自动成片 · 00:45</sub> |
+https://github.com/user-attachments/assets/4c16c88b-ea4b-4eb7-a468-8c5e322b85a1
 
-### 2. 50 大口播高级动效与工作台 V3
+### 2. AI 自动剪辑实录（Codex 5 Skill · 00:19）
 
-| [![50 特效与调用教程宣传片](assets/demos/03_v3-50fx-tutorial.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/03_v3-50fx-tutorial.mp4) | [![Kanvis 动效工作台 V3 · 50 特效全览](assets/demos/04_v3-50fx-overview.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/04_v3-50fx-overview.mp4) | [![50 大口播高级动效模板全景演示](assets/demos/05_v3-50fx-full-catalog.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/05_v3-50fx-full-catalog.mp4) |
-| :---: | :---: | :---: |
-| [**50 特效与调用教程宣传片**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/03_v3-50fx-tutorial.mp4)<br /><sub>最新版特效与调用实战 · 00:55</sub> | [**动效工作台 V3：50 特效全览**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/04_v3-50fx-overview.mp4)<br /><sub>V3 动效工作台高光速览 · 00:41</sub> | [**50 大口播动效模板全景演示**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/05_v3-50fx-full-catalog.mp4)<br /><sub>50 套镜头逐一完整展示 · 01:50</sub> |
+https://github.com/user-attachments/assets/11bf77cd-0008-4ae2-afe1-c60c0450d37c
 
-### 3. 底层协议、数字人动态编排与代码可视化工作台
+### 3. Kanvis Studio 3.0 最新版：50 特效与调用教程宣传片（00:55）
 
-| [![数字人动态编排演示 V3](assets/demos/06_v3-avatar-dynamic-layout.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/06_v3-avatar-dynamic-layout.mp4) | [![开放式 AI 剪辑底层协议大公开](assets/demos/08_v3-open-editing-protocol.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/08_v3-open-editing-protocol.mp4) | [![AI 代码可视化剪辑工作台演示](assets/demos/09_v3-code-visual-workbench.jpg)](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/09_v3-code-visual-workbench.mp4) |
-| :---: | :---: | :---: |
-| [**数字人动态编排演示（V3）**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/06_v3-avatar-dynamic-layout.mp4)<br /><sub>数字人与动效组件协同编排 · 00:40</sub> | [**开放式 AI 剪辑底层协议大公开**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/08_v3-open-editing-protocol.mp4)<br /><sub>架构设计与协议拆解 · 03:49</sub> | [**AI 代码可视化剪辑工作台演示**](https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/download/demo-videos-v3/09_v3-code-visual-workbench.mp4)<br /><sub>代码直出时间线可视化预览 · 01:56</sub> |
+https://github.com/user-attachments/assets/91e1f634-aa97-411d-838d-c3ed19b5387e
+
+### 更多 3.0 演示视频（点击展开即可在线播放）
+
+<details>
+<summary><strong>4. 全智能体剪辑 Skill 实战演示（Agent 端到端自动成片 · 00:45）</strong></summary>
+
+https://github.com/user-attachments/assets/52db338a-737f-4fc9-a1f2-e0b5394434cc
+
+</details>
+
+<details>
+<summary><strong>5. Kanvis 动效工作台 V3：50 特效全览宣传片（00:41）</strong></summary>
+
+https://github.com/user-attachments/assets/113de4a0-c61e-4de2-9561-9430bf00f272
+
+</details>
+
+<details>
+<summary><strong>6. 50 大口播高级动效模板全景演示（50 套镜头逐一展示 · 01:50）</strong></summary>
+
+https://github.com/user-attachments/assets/4952a70f-1dc3-4c83-abb8-7a951742d825
+
+</details>
+
+<details>
+<summary><strong>7. Kanvis Studio V3：数字人动态编排演示（00:40）</strong></summary>
+
+https://github.com/user-attachments/assets/7060c854-2c4e-4805-8e04-73d1014e975d
+
+</details>
+
+<details>
+<summary><strong>8. 开放式 AI 剪辑底层协议大公开（架构设计与协议拆解 · 03:49）</strong></summary>
+
+https://github.com/user-attachments/assets/fc58feb6-cc1f-4834-9bf9-e970153883c2
+
+</details>
+
+<details>
+<summary><strong>9. AI 代码可视化剪辑工作台演示（代码直出时间线预览 · 01:56）</strong></summary>
+
+https://github.com/user-attachments/assets/63d31b92-d37c-44f8-af6a-bc21eff7885e
+
+</details>
 
 > 更多最新 3.0 实操片段与日常更新，可在 X（Twitter）查看：[@kanvis_chen](https://x.com/kanvis_chen)
 
