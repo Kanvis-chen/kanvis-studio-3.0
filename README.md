@@ -1,6 +1,16 @@
-# Kanvis Studio
+# Kanvis Studio 3.0
 
-> Local-first, browser-based video editing workbench with a CapCut-aligned timeline, AI-assisted caption editing, and pluggable render engines.
+> Local-first, browser-based AI video editing workbench with auto-editing skills, a CapCut-aligned timeline, 50+ motion templates, AI-assisted caption editing, and pluggable render engines.
+
+<p align="center">
+  <a href="https://kanvis-chen.github.io/kanvis-site/"><strong>🌐 官方网站 (Kanvis Site)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://kanvis-chen.github.io/kanvis-site/motion-templates/"><strong>🎬 50 大口播动效在线体验页</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/tag/demo-videos-v3"><strong>📦 3.0 高清演示合集</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://x.com/kanvis_chen"><strong>𝕏 @kanvis_chen</strong></a>
+</p>
 
 Kanvis Studio is the standalone editing workbench that powers [Kanvis Video](https://github.com/Kanvis-chen/kanvis-video). It can also be embedded into other applications (Codex plugin, Obsidian plugin coming soon, or any web app via the MCP/HTTP API).
 
