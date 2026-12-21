@@ -10,6 +10,16 @@ const runtimeDir = path.join(root, "dist");
 const releaseRoot = path.join(root, "release");
 const releaseDir = path.join(releaseRoot, "visualhyper-codex-panel");
 const uiDistDir = path.join(root, "packages", "ui", "dist");
+const cjsInteropBanner = {
+  js: [
+    'import { createRequire as __kanvisCreateRequire } from "node:module";',
+    'import { fileURLToPath as __kanvisFileURLToPath } from "node:url";',
+    'import __kanvisPath from "node:path";',
+    "const require = __kanvisCreateRequire(import.meta.url);",
+    "const __filename = __kanvisFileURLToPath(import.meta.url);",
+    "const __dirname = __kanvisPath.dirname(__filename);",
+  ].join(" "),
+};
 
 await mkdir(runtimeDir, { recursive: true });
 await build({
@@ -21,6 +31,7 @@ await build({
   target: "node22",
   sourcemap: true,
   legalComments: "external",
+  banner: cjsInteropBanner,
 });
 
 await build({
@@ -32,6 +43,7 @@ await build({
   target: "node22",
   sourcemap: true,
   legalComments: "external",
+  banner: cjsInteropBanner,
 });
 
 const uiIndexFile = path.join(uiDistDir, "index.html");
