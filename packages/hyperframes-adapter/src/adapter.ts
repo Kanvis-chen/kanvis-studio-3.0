@@ -3,7 +3,7 @@ import { mkdir, rm, stat, unlink } from "node:fs/promises";
 import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 
-import { ffmpegExecutable, ffprobeExecutable, npxArguments, npxExecutable, runCommand, type CommandResult } from "./command.js";
+import { ffmpegExecutable, ffprobeExecutable, npxArguments, npxExecutable, resolveH264EncoderArgs, runCommand, type CommandResult } from "./command.js";
 
 export type HyperFramesQuality = "draft" | "standard" | "high";
 
@@ -234,9 +234,11 @@ export async function transcodeVideo(input: {
   const outputFile = path.resolve(input.outputFile);
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", sourceFile];
   switch (input.format) {
-    case "mp4":
-      args.push("-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart");
+    case "mp4": {
+      const { args: videoArgs } = await resolveH264EncoderArgs("standard", ffmpegExecutable(), input.signal);
+      args.push(...videoArgs, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart");
       break;
+    }
     case "webm":
       args.push("-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", "2", "-crf", "32", "-b:v", "0", "-row-mt", "1", "-c:a", "libopus", "-b:a", "128k");
       break;

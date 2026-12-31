@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { creationModeSchema } from "./workflow.js";
+import { normalizeCutRanges, type CutRange } from "./cut-suggestions.js";
 
 const identifierSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/);
 const controlledPathSchema = z.string().min(1).max(2_048).refine((value) => !value.includes("\0"), "Path contains NUL.");
@@ -36,6 +37,7 @@ export const editableLayerPropertySchema = z.enum([
   "textStyle",
   "transitionIn", "transitionOut", "effects", "borderRadius", "objectFit", "objectPosition",
   "componentId", "motionProps", "backgroundOpacity",
+  "volume", "fadeInMs", "fadeOutMs",
 ]);
 export type EditableLayerProperty = z.infer<typeof editableLayerPropertySchema>;
 
@@ -114,6 +116,9 @@ export const editableLayerSchema = z.object({
   componentId: z.string().min(1).max(80).optional(),
   motionProps: z.record(z.string(), z.unknown()).optional(),
   backgroundOpacity: z.number().finite().min(0).max(1).optional(),
+  volume: z.number().finite().min(0).max(2).optional(),
+  fadeInMs: z.number().finite().min(0).max(30_000).optional(),
+  fadeOutMs: z.number().finite().min(0).max(30_000).optional(),
   allowedEdits: z.array(editableLayerPropertySchema).max(32).refine(
     (items) => new Set(items).size === items.length,
     "allowedEdits contains duplicate properties.",
@@ -144,6 +149,9 @@ export const editableLayerPatchSchema = z.object({
   componentId: z.string().min(1).max(80).nullable().optional(),
   motionProps: z.record(z.string(), z.unknown()).nullable().optional(),
   backgroundOpacity: z.number().finite().min(0).max(1).nullable().optional(),
+  volume: z.number().finite().min(0).max(2).nullable().optional(),
+  fadeInMs: z.number().finite().min(0).max(30_000).nullable().optional(),
+  fadeOutMs: z.number().finite().min(0).max(30_000).nullable().optional(),
 }).strict().refine((patch) => Object.keys(patch).length > 0, "Layer patch cannot be empty.");
 export type EditableLayerPatch = z.infer<typeof editableLayerPatchSchema>;
 
@@ -458,7 +466,10 @@ export function updateArtifactLayer(input: {
   const current = input.artifact.editableLayers[index]!;
   if (current.deleted) throw new Error("Deleted layers cannot be edited.");
   for (const property of Object.keys(requestedPatch) as EditableLayerProperty[]) {
-    if (!current.allowedEdits.includes(property)) throw new Error(`Layer property is not editable: ${property}`);
+    const allowMediaMeta = property === "motionProps" && (current.kind === "video" || current.kind === "image" || current.kind === "audio");
+    if (!allowMediaMeta && !current.allowedEdits.includes(property)) {
+      throw new Error(`Layer property is not editable: ${property}`);
+    }
   }
   let patch = requestedPatch;
   if (["video", "audio"].includes(current.kind)) {
@@ -630,10 +641,13 @@ export function addArtifactLayer(input: {
   }
   const defaultAllowedEdits: EditableLayerProperty[] = ["startFrame", "durationFrames", "x", "y", "width", "height", "rotation", "opacity", "visible", "locked"];
   if (input.layer.kind === "video" || input.layer.kind === "audio") {
-    defaultAllowedEdits.push("mediaStartFrame");
+    defaultAllowedEdits.push("mediaStartFrame", "volume", "fadeInMs", "fadeOutMs");
+  }
+  if (input.layer.kind === "audio") {
+    defaultAllowedEdits.push("motionProps");
   }
   if (input.layer.kind === "video" || input.layer.kind === "image") {
-    defaultAllowedEdits.push("objectFit", "objectPosition");
+    defaultAllowedEdits.push("borderRadius", "objectFit", "objectPosition", "motionProps");
   }
   if (input.layer.kind === "text" || input.layer.kind === "caption" || input.layer.kind === "motion-component") {
     defaultAllowedEdits.push("text");
@@ -652,8 +666,18 @@ export function addArtifactLayer(input: {
     layer: newLayer,
     createdAt: new Date().toISOString(),
   };
+  const nextCanvas = input.artifact.canvas
+    ? {
+        ...input.artifact.canvas,
+        durationFrames: Math.max(
+          input.artifact.canvas.durationFrames,
+          newLayer.startFrame + newLayer.durationFrames,
+        ),
+      }
+    : undefined;
   return visualArtifactSchema.parse({
     ...input.artifact,
+    ...(nextCanvas ? { canvas: nextCanvas } : {}),
     editRevision: input.artifact.editRevision + 1,
     status: input.artifact.status === "rendered" ? "preview-ready" : input.artifact.status,
     editableLayers: [...input.artifact.editableLayers, newLayer],
@@ -725,6 +749,143 @@ export function applyArtifactBatch(input: {
         id: input.editId ?? `edit-${input.artifact.editRevision + 1}`,
         kind: "batch",
         ...(input.label ? { label: input.label } : {}),
+        edits: collectedEdits,
+        createdAt: new Date().toISOString(),
+      };
+
+  return visualArtifactSchema.parse({
+    ...draft,
+    editRevision: input.artifact.editRevision + 1,
+    status: input.artifact.status === "rendered" ? "preview-ready" : input.artifact.status,
+    history: [...input.artifact.history, finalEdit],
+    redoStack: [],
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+/**
+ * Non-destructive ripple range cut:
+ * Splits and soft-deletes portions of editable, unlocked layers that fall inside
+ * the confirmed cut ranges, then shifts surviving segments left so no gaps remain.
+ * Collapses all edits into a single atomic batch edit so one Undo restores everything.
+ */
+export function applyArtifactRangeCuts(input: {
+  artifact: VisualArtifact;
+  baseRevision: number;
+  ranges: CutRange[];
+  label?: string | undefined;
+  editId?: string;
+}): VisualArtifact {
+  if (input.baseRevision !== input.artifact.editRevision) {
+    throw new Error(`Artifact revision conflict: expected ${input.artifact.editRevision}, received ${input.baseRevision}.`);
+  }
+  const cuts = normalizeCutRanges(input.ranges);
+  if (!cuts.length) return input.artifact;
+
+  let draft = input.artifact;
+  const collectedEdits: AtomicArtifactEdit[] = [];
+  let seq = 0;
+  const baseEditId = input.editId ?? `edit-${input.artifact.editRevision + 1}`;
+
+  const pushLatest = (prevLen: number) => {
+    if (draft.history.length > prevLen) {
+      const added = draft.history.at(-1);
+      if (added && added.kind !== "batch") collectedEdits.push(added);
+    }
+  };
+
+  // 1. Split and soft-delete portions inside any cut range (right-to-left per layer)
+  const targetLayerIds = draft.editableLayers
+    .filter((l) => !l.deleted && !l.locked && l.allowedEdits.includes("startFrame") && l.allowedEdits.includes("durationFrames"))
+    .map((l) => l.id);
+
+  for (const layerId of targetLayerIds) {
+    for (let i = cuts.length - 1; i >= 0; i -= 1) {
+      const cut = cuts[i]!;
+      const cur = draft.editableLayers.find((l) => l.id === layerId);
+      if (!cur || cur.deleted) break;
+      const L = cur.startFrame;
+      const R = cur.startFrame + cur.durationFrames;
+      const oStart = Math.max(L, cut.startFrame);
+      const oEnd = Math.min(R, cut.endFrame);
+      if (oEnd <= oStart) continue;
+
+      if (oStart === L && oEnd === R) {
+        const prevLen = draft.history.length;
+        draft = deleteArtifactLayer({ artifact: draft, baseRevision: draft.editRevision, layerId: cur.id, editId: `${baseEditId}-${++seq}` });
+        pushLatest(prevLen);
+        break;
+      }
+
+      if (oEnd < R) {
+        // Split off the right surviving piece [oEnd, R)
+        const prevLen = draft.history.length;
+        draft = splitArtifactLayer({ artifact: draft, baseRevision: draft.editRevision, layerId: cur.id, splitFrame: oEnd, editId: `${baseEditId}-${++seq}` });
+        pushLatest(prevLen);
+      }
+
+      // Now cur covers [L, oEnd)
+      if (oStart > L) {
+        // Split [L, oEnd) at oStart -> right piece is [oStart, oEnd) to be deleted
+        const prevLen = draft.history.length;
+        draft = splitArtifactLayer({ artifact: draft, baseRevision: draft.editRevision, layerId: cur.id, splitFrame: oStart, editId: `${baseEditId}-${++seq}` });
+        pushLatest(prevLen);
+        const splitEdit = draft.history.at(-1);
+        if (splitEdit && splitEdit.kind === "split-layer") {
+          const delPrevLen = draft.history.length;
+          draft = deleteArtifactLayer({ artifact: draft, baseRevision: draft.editRevision, layerId: splitEdit.rightLayer.id, editId: `${baseEditId}-${++seq}` });
+          pushLatest(delPrevLen);
+        }
+      } else {
+        // oStart === L: delete cur itself ([L, oEnd))
+        const delPrevLen = draft.history.length;
+        draft = deleteArtifactLayer({ artifact: draft, baseRevision: draft.editRevision, layerId: cur.id, editId: `${baseEditId}-${++seq}` });
+        pushLatest(delPrevLen);
+        break;
+      }
+    }
+  }
+
+  // 2. Ripple shift all surviving editable, unlocked layers left
+  const cutFramesBefore = (frame: number): number => {
+    let sum = 0;
+    for (const c of cuts) {
+      if (c.startFrame >= frame) break;
+      sum += Math.max(0, Math.min(frame, c.endFrame) - c.startFrame);
+    }
+    return sum;
+  };
+
+  const survivingIds = draft.editableLayers
+    .filter((l) => !l.deleted && !l.locked && l.allowedEdits.includes("startFrame"))
+    .map((l) => l.id);
+
+  for (const id of survivingIds) {
+    const layer = draft.editableLayers.find((l) => l.id === id);
+    if (!layer || layer.deleted) continue;
+    const shift = cutFramesBefore(layer.startFrame);
+    if (shift <= 0) continue;
+    const nextStart = Math.max(0, layer.startFrame - shift);
+    if (nextStart === layer.startFrame) continue;
+    const prevLen = draft.history.length;
+    draft = updateArtifactLayer({
+      artifact: draft,
+      baseRevision: draft.editRevision,
+      layerId: id,
+      patch: { startFrame: nextStart },
+      editId: `${baseEditId}-${++seq}`,
+    });
+    pushLatest(prevLen);
+  }
+
+  if (collectedEdits.length === 0) return input.artifact;
+
+  const finalEdit: ArtifactEdit = collectedEdits.length === 1
+    ? collectedEdits[0]!
+    : {
+        id: baseEditId,
+        kind: "batch",
+        label: input.label ?? `波纹删除 ${cuts.length} 处建议片段`,
         edits: collectedEdits,
         createdAt: new Date().toISOString(),
       };

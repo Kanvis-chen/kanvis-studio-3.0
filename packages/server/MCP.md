@@ -87,17 +87,30 @@ curl -X POST http://127.0.0.1:3000/api/external-mcp/mcp \
 |---|---|---|
 | `kanvis_list_projects` | 列出 panel-server 当前绑定的项目（projectDir、projectId、revision、status、title、panelUrl） | 只读 |
 | `kanvis_get_artifact` | 读取当前 Kanvis video artifact 状态（status、editRevision、sourceRevision、capabilities、outputs） | 只读 |
-| `kanvis_apply_operations` | 在已知 baseRevision 上原子地应用一批 ProjectOperation（scene.move、scene.setDuration、element.updateTransform、text.update、caption.update、asset.replace、project.setStatus） | 写入 |
+| `kanvis_get_capabilities` | 返回工作台版本、桌面草稿箱路径 `defaultProjectsDir`、支持引擎、本机 BYO Remotion CLI 探测状态、画幅限制与 Harness 阈值 | 只读 |
+| `kanvis_list_motion_catalog` | 返回内置 `MOTION_CATALOG`（含 Ink Press 墨印编辑风）与已导入的 Remotion 图层 `propsSchema` | 只读 |
+| `kanvis_list_assets` | 列出工程已登记资产（含 `assetId`、`role`、`sha256`、`width/height/fps/durationMs`、`codec`、`hasAlpha`） | 只读 |
+| `kanvis_ingest_asset` | 按本地路径安全托管素材至 `assets/`（`sha256` 去重、`ffprobe` 元数据、`qtrle .mov`/超大 `.wav` 自动转代理） | 写入 |
+| `kanvis_apply_operations` | 在已知 `baseRevision` 上原子应用一批 ProjectOperation；支持 `dryRun: true` 内存模拟并返回四层 `editabilityReport` | 写入 |
+| `kanvis_batch_add_layers` | 一次性批量铺入多条可编辑图层（底片视频、音频、动效卡、图文），自动扩展画布时长，支持 `dryRun: true` 过四层 Harness | 写入 |
+| `kanvis_batch_edit_layers` | 批量原子编辑时间轴图层；支持 `dryRun: true` 返回 `editabilityReport` | 写入 |
+| `kanvis_add_layer` | 新增图层（支持 `motion-component`）；支持 `dryRun: true` 返回 `editabilityReport` | 写入 |
+| `kanvis_set_captions` | 批量写入结构化字幕数组或 SRT 文本，自动同步 `project.captions` 与安全区可编辑字幕轨 | 写入 |
+| `kanvis_inspect_remotion` | 静态只读扫描本机 Remotion 工程（`<Composition>`、`defaultProps`、Zod `propsSchema`、本机 CLI） | 只读 |
+| `kanvis_import_remotion` | 将本机 BYO Remotion 工程导入时间轴为可编辑 `motion-component` 图层 | 写入 |
+| `kanvis_render_remotion_preview` | 调用用户本机 Remotion CLI 渲染单帧 `still` 或整段 `video`（支持透明 VP9 WebM），须传 `confirmedExecute: true` | 写入 |
+| `kanvis_stage_publish_bundle` | 校验平台规格（如小红书 `cover_3x4`）并落盘与 `127.0.0.1:18765` 分发桥接对齐的 `PublishBundle` JSON | 写入 |
 | `kanvis_get_preview` | 获取当前预览 URL；`start=true` 时启动预览会话 | 读写 |
-| `kanvis_start_render` | 启动 HyperFrames 渲染任务（quality: draft/standard/high） | 写入 |
+| `kanvis_start_render` | 启动渲染任务（quality: draft/standard/high），导出前自动运行四层可编辑性 Harness 与 Remotion 预渲 | 写入 |
 
-## 典型调用流程
+## 典型调用流程（外部 Agent 从零产出标准可编辑草稿）
 
-1. `kanvis_list_projects` 读取当前 `revision`
-2. `kanvis_get_artifact` 读取 `editRevision` 和能力
-3. `kanvis_apply_operations` 用 `baseRevision = revision` 提交一批编辑
-4. `kanvis_get_preview`（`start=true`）打开本地预览
-5. `kanvis_start_render` 渲染最终视频
+1. （Stdio MCP）`create_visualhyper_project`（可省略 `projectDir` 自动在桌面端 `defaultProjectsDir` 草稿箱新建，传 `blank: true`、`aspect: "9:16"`），一次性初始化 `project.json` + `artifact.json` 并自动登记进桌面端最近草稿列表
+2. `kanvis_ingest_asset` 按本地路径托管底片视频、配音、封面等素材（附 `role` 语义角色）
+3. `kanvis_batch_add_layers` 一次性铺入底片视频轨、音频轨与参数化动效卡（如 `InkPressTitle` / `InkPressBigNumber` / `import_kanvis_remotion`）
+4. `kanvis_set_captions` 批量写入安全区可编辑字幕（支持结构化数组或 SRT）
+5. 用 `dryRun: true` 或返回值里的 `editabilityReport` 确认四层可编辑性 Harness 全部通过
+6. `open_visualhyper_web_panel` / `kanvis_get_preview` 唤起工作台预览，用户在画布双击改字、拖时间轴后再导出成片
 
 ## 安全约束
 

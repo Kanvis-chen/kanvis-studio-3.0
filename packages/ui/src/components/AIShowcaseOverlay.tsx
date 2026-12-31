@@ -20,6 +20,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../styles-showcase.css";
 import { ArtifactCanvas } from "./ArtifactCanvas";
 import { classifyShowcaseTrack, packShowcaseTracks, pickMainVideoId } from "../showcase-tracks";
+import { subscribePanelEvent } from "../sse-bus";
 import { useEditorStore } from "../store";
 
 export type ShowcaseVisualMode = "fusion" | "swarm" | "beams";
@@ -81,14 +82,28 @@ const FLOWER_PRESETS = [
   { label: "翡翠步骤", bg: "linear-gradient(135deg,#10b981,#06b6d4)", text: "#052e16" },
   { label: "红线警示", bg: "linear-gradient(135deg,#f43f5e,#9f1239)", text: "#FFF" },
   { label: "分镜策划", bg: "linear-gradient(135deg,#0ea5e9,#6366f1)", text: "#FFF" },
-  { label: "Shotcraft", bg: "linear-gradient(135deg,#22c55e,#eab308)", text: "#052e16" },
+  { label: "电影分镜", bg: "linear-gradient(135deg,#22c55e,#eab308)", text: "#052e16" },
   { label: "3D贴图", bg: "linear-gradient(135deg,#fb923c,#ec4899)", text: "#FFF" },
   { label: "波形呼吸", bg: "linear-gradient(135deg,#14b8a6,#3b82f6)", text: "#FFF" },
 ];
 
-export function buildStepsFromArtifact(artifact: VisualArtifact): ScriptStep[] {
+export function resolveShowcaseContentDurationFrames(artifact: VisualArtifact): number {
+  const canvasFrames = Math.max(1, artifact.canvas?.durationFrames ?? 900);
+  const layers = artifact.editableLayers.filter((l) => !l.deleted);
+  if (!layers.length) return canvasFrames;
+  let maxEnd = 0;
+  for (const layer of layers) {
+    const end = Math.max(0, layer.startFrame) + Math.max(1, layer.durationFrames);
+    if (end > maxEnd) maxEnd = end;
+  }
+  return maxEnd > 0 ? Math.min(canvasFrames, maxEnd) : canvasFrames;
+}
+
+export function buildStepsFromArtifact(artifact: VisualArtifact, clockDurationSec?: number): ScriptStep[] {
   const fps = Math.max(1, artifact.canvas?.fps ?? 30);
-  const totalFrames = Math.max(1, artifact.canvas?.durationFrames ?? 900);
+  const totalFrames = resolveShowcaseContentDurationFrames(artifact);
+  const effectiveSec = Math.max(1, totalFrames / fps);
+  const clockDur = clockDurationSec && clockDurationSec > 0 ? clockDurationSec : effectiveSec;
   const layers = artifact.editableLayers.filter((l) => !l.deleted);
   if (!layers.length) return [];
 
@@ -113,7 +128,7 @@ export function buildStepsFromArtifact(artifact: VisualArtifact): ScriptStep[] {
     const label = layer.name || layer.text || layer.id;
     const syncedT = layer.startFrame <= 0
       ? Number((zeroStartIdx++ * 0.12).toFixed(3))
-      : Number(((layer.startFrame / totalFrames) * SHOWCASE_DURATION).toFixed(3));
+      : Number(((layer.startFrame / totalFrames) * clockDur).toFixed(3));
 
     const trackId = classifyShowcaseTrack(layer, mainVideoId);
     let color = "#EC4899";
@@ -313,8 +328,8 @@ export function AIShowcaseModal({
   const [selectedVideoName, setSelectedVideoName] = useState<string>(artifact.artifactId);
   const [running, setRunning] = useState(!exportParams.isExport);
   const [loop, setLoop] = useState(!exportParams.isExport);
-  const [speed, setSpeed] = useState<1 | 2 | 4>(exportParams.speed === 2 ? 2 : 2);
-  const [muted, setMuted] = useState(true);
+  const [speed, setSpeed] = useState<1 | 2 | 4>(exportParams.speed === 2 ? 2 : 1);
+  const [muted, setMuted] = useState(false);
   const [cleanRecordMode, setCleanRecordMode] = useState(exportParams.isExport);
   const [elapsed, setElapsed] = useState(0);
   const [stageSize, setStageSize] = useState({ width: 1440, height: 860 });
@@ -339,15 +354,16 @@ export function AIShowcaseModal({
     color: "#FACC15",
   });
 
-  const steps = useMemo(() => buildStepsFromArtifact(artifact), [artifact]);
-  const packedTracks = useMemo(() => packShowcaseTracks(steps, TRACK_DEFS), [steps]);
   const canvasW = artifact.canvas?.width ?? 1920;
   const canvasH = artifact.canvas?.height ?? 1080;
   const canvasFps = Math.max(1, artifact.canvas?.fps ?? 30);
-  const durationFrames = Math.max(1, artifact.canvas?.durationFrames ?? 900);
+  const durationFrames = useMemo(() => resolveShowcaseContentDurationFrames(artifact), [artifact]);
   const totalSec = Math.max(1, durationFrames / canvasFps);
+  const showcaseClockDuration = exportParams.isExport ? Math.min(SHOWCASE_DURATION, totalSec) : totalSec;
+  const steps = useMemo(() => buildStepsFromArtifact(artifact, showcaseClockDuration), [artifact, showcaseClockDuration]);
+  const packedTracks = useMemo(() => packShowcaseTracks(steps, TRACK_DEFS), [steps]);
   const project = useEditorStore((state) => state.project);
-  const liveFrame = Math.min(durationFrames - 1, Math.round((elapsed / SHOWCASE_DURATION) * (durationFrames - 1)));
+  const liveFrame = Math.min(durationFrames - 1, Math.floor((Math.min(elapsed, showcaseClockDuration) / showcaseClockDuration) * Math.max(1, durationFrames - 1)));
 
   useEffect(() => {
     if (!open) return;
@@ -438,41 +454,72 @@ export function AIShowcaseModal({
     let rafId = 0;
     let prev = performance.now();
     const tick = (now: number) => {
-      const vid = videoRef.current;
-      if (vid && vid.readyState >= 1 && Number.isFinite(vid.duration) && vid.duration > 0.5) {
-        const dur = vid.duration;
-        if (vid.ended || vid.currentTime >= dur - 0.08) {
+      const dt = Math.min(0.08, (now - prev) / 1000) * speed;
+      setElapsed((cur) => {
+        const next = cur + dt;
+        if (next >= showcaseClockDuration) {
           if (loop) {
-            vid.currentTime = 0;
-            void vid.play().catch(() => undefined);
-            setElapsed(0);
-          } else {
-            vid.pause();
-            setRunning(false);
-            setElapsed(SHOWCASE_DURATION);
+            cursorGestureRef.current = { step: undefined, startedAt: now };
+            return 0;
           }
-        } else {
-          if (vid.paused) void vid.play().catch(() => undefined);
-          setElapsed((vid.currentTime / dur) * SHOWCASE_DURATION);
+          setRunning(false);
+          return showcaseClockDuration;
         }
-      } else {
-        const dt = Math.min(0.08, (now - prev) / 1000) * speed;
-        setElapsed((cur) => {
-          const next = cur + dt;
-          if (next >= SHOWCASE_DURATION) return loop ? 0 : SHOWCASE_DURATION;
-          return next;
-        });
-      }
+        return next;
+      });
       prev = now;
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [open, running, speed, loop, exportParams.isExport]);
+  }, [open, running, speed, loop, exportParams.isExport, showcaseClockDuration]);
 
   const activeSteps = useMemo(() => steps.filter((step) => step.t <= elapsed), [steps, elapsed]);
   const latestStep = activeSteps[activeSteps.length - 1] ?? steps[0];
-  const recentSteps = useMemo(() => activeSteps.slice(-6), [activeSteps]);
+  const beamWindowSec = exportParams.isExport ? 2.4 : Math.max(1.8, 1.4 * speed);
+  const isFinished = elapsed >= showcaseClockDuration - 0.04;
+  const recentSteps = useMemo(() => {
+    if (isFinished && !loop) return [];
+    return activeSteps
+      .filter((step) => elapsed - step.t >= 0 && elapsed - step.t <= beamWindowSec)
+      .slice(-5);
+  }, [activeSteps, elapsed, beamWindowSec, isFinished, loop]);
+
+  const swarmCursors = useMemo<Array<CodeCursorPose & { id: string; isPrimary?: boolean }>>(() => {
+    if (visualMode === "beams" || !running || isFinished) return [];
+    const cursorCount = speed >= 4 ? 3 : speed >= 2 ? 2 : 1;
+    const base = { ...codeCursor, id: "cursor-main", isPrimary: true };
+    if (cursorCount === 1) return [base];
+
+    const stageW = stageSize.width || 1440;
+    const stageH = stageSize.height || 860;
+    const extraRoles = [
+      { id: "cursor-fx", label: "AI 动效", color: "#EC4899", xRatio: 0.36, yRatio: 0.72, axRatio: 0.56, ayRatio: 0.76 },
+      { id: "cursor-cap", label: "AI 字幕", color: "#FACC15", xRatio: 0.24, yRatio: 0.34, axRatio: 0.44, ayRatio: 0.81 },
+    ];
+    const extras = extraRoles.slice(0, cursorCount - 1).map((role, idx) => {
+      const phase = elapsed * (1.25 + idx * 0.45) + idx * 2.1;
+      const swayX = Math.sin(phase) * 44;
+      const swayY = Math.cos(phase * 1.15) * 26;
+      const x = Math.max(40, Math.min(stageW - 90, stageW * role.xRatio + swayX));
+      const y = Math.max(70, Math.min(stageH - 140, stageH * role.yRatio + swayY));
+      const ax = Math.max(120, Math.min(stageW - 60, stageW * role.axRatio + Math.cos(phase * 0.7) * 90));
+      const ay = stageH * role.ayRatio;
+      return {
+        id: role.id,
+        x,
+        y,
+        ax,
+        ay,
+        clicking: Math.sin(phase * 2.4) > 0.78,
+        grabbing: true,
+        label: role.label,
+        color: role.color,
+        isPrimary: false,
+      };
+    });
+    return [base, ...extras];
+  }, [visualMode, running, isFinished, speed, codeCursor, stageSize.width, stageSize.height, elapsed]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -533,9 +580,9 @@ export function AIShowcaseModal({
       __kanvisShowcaseSeek?: (t: number) => Promise<void>;
       __kanvisShowcaseMeta?: { ready: boolean; duration: number };
     };
-    win.__kanvisShowcaseMeta = { ready: true, duration: SHOWCASE_DURATION };
+    win.__kanvisShowcaseMeta = { ready: true, duration: showcaseClockDuration };
     win.__kanvisShowcaseSeek = async (tSec: number) => {
-      const clamped = Math.max(0, Math.min(SHOWCASE_DURATION, tSec));
+      const clamped = Math.max(0, Math.min(showcaseClockDuration, tSec));
       setElapsed(clamped);
       const deadline = performance.now() + 500;
       while (performance.now() < deadline) {
@@ -563,7 +610,7 @@ export function AIShowcaseModal({
           visualMode,
           speed,
           videoUrl: "",
-          durationSec: SHOWCASE_DURATION,
+          durationSec: Math.min(SHOWCASE_DURATION, totalSec),
           fps: 30,
           width: 1920,
           height: 1080,
@@ -609,7 +656,7 @@ export function AIShowcaseModal({
 
   if (!open || !latestStep) return null;
 
-  const progressPct = Math.min(100, (elapsed / SHOWCASE_DURATION) * 100);
+  const progressPct = Math.min(100, (elapsed / showcaseClockDuration) * 100);
   const currentSliders = activeSteps.reduce(
     (acc, step) => ({
       volume: step.sliderPatch?.volume ?? acc.volume,
@@ -661,6 +708,7 @@ export function AIShowcaseModal({
               <div className="ks-mode-switch" role="group" aria-label="视觉特效模式">
                 <button className={visualMode === "fusion" ? "active" : ""} onClick={() => setVisualMode("fusion")} type="button">代码拖拽</button>
                 <button className={visualMode === "beams" ? "active" : ""} onClick={() => setVisualMode("beams")} type="button">仅光束</button>
+                <button className={visualMode === "swarm" ? "active" : ""} onClick={() => setVisualMode("swarm")} type="button">花字蜂群</button>
               </div>
 
               <button
@@ -807,6 +855,9 @@ export function AIShowcaseModal({
                 assets={project.assets}
                 captions={project.captions}
                 currentFrame={liveFrame}
+                externalMuted={muted}
+                externalPlaybackSpeed={speed}
+                hideControls
                 hoverPreviewFrame={null}
                 onCaptionCommit={async () => false}
                 onCommit={async () => false}
@@ -814,7 +865,7 @@ export function AIShowcaseModal({
                 onSelect={() => undefined}
                 onSelectMany={() => undefined}
                 onTimeChange={() => undefined}
-                playing={false}
+                playing={running && !exportParams.isExport}
                 previewDraft={null}
                 previewUrl=""
                 selectedLayerId=""
@@ -885,16 +936,7 @@ export function AIShowcaseModal({
               const laneW = Math.max(1, rect.width - 116);
               const seekFromClientX = (clientX: number) => {
                 const ratio = Math.max(0, Math.min(1, (clientX - laneLeft) / laneW));
-                setElapsed(ratio * SHOWCASE_DURATION);
-                const vid = videoRef.current;
-                if (vid && vid.readyState >= 1) {
-                  const dur = Number.isFinite(vid.duration) && vid.duration > 0.5 ? vid.duration : totalSec;
-                  try {
-                    vid.currentTime = Math.min(Math.max(0, dur - 0.12), ratio * dur);
-                  } catch {
-                    // ignore
-                  }
-                }
+                setElapsed(ratio * showcaseClockDuration);
               };
               seekFromClientX(e.clientX);
               const onMove = (ev: PointerEvent) => seekFromClientX(ev.clientX);
@@ -1023,33 +1065,39 @@ export function AIShowcaseModal({
           </svg>
         ) : null}
 
-        {visualMode !== "beams" ? (
+        {visualMode !== "beams" && swarmCursors.length > 0 ? (
           <div className="ks-swarm-layer" aria-hidden="true">
             <svg className="ks-cursor-tether" width={stageSize.width} height={stageSize.height} viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}>
-              <line
-                x1={codeCursor.x + 6}
-                y1={codeCursor.y + 8}
-                x2={codeCursor.ax}
-                y2={codeCursor.ay}
-                stroke={codeCursor.color}
-                strokeOpacity={codeCursor.grabbing ? 0.55 : 0.22}
-                strokeWidth="1.6"
-                strokeDasharray={codeCursor.grabbing ? "5 4" : "3 6"}
-              />
+              {swarmCursors.map((cur) => (
+                <line
+                  key={`tether-${cur.id}`}
+                  x1={cur.x + 6}
+                  y1={cur.y + 8}
+                  x2={cur.ax}
+                  y2={cur.ay}
+                  stroke={cur.color}
+                  strokeOpacity={cur.grabbing ? 0.55 : 0.22}
+                  strokeWidth={cur.isPrimary ? "1.6" : "1.2"}
+                  strokeDasharray={cur.grabbing ? "5 4" : "3 6"}
+                />
+              ))}
             </svg>
-            <div
-              className={`ks-code-cursor ${codeCursor.clicking ? "clicking" : ""} ${codeCursor.grabbing ? "grabbing" : ""}`}
-              style={{
-                transform: `translate3d(${codeCursor.x.toFixed(1)}px, ${codeCursor.y.toFixed(1)}px, 0)`,
-                color: codeCursor.color,
-              }}
-            >
-              {codeCursor.clicking ? <span className="ks-click-ripple" style={{ borderColor: codeCursor.color }} /> : null}
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M4.2 1.8 4.2 17.6 8.6 13.7 11.8 21.4 15 20 11.9 12.4 18.2 12.2Z" stroke="#fff" strokeWidth="1.7" strokeLinejoin="round" />
-              </svg>
-              <em style={{ background: codeCursor.color }}>{codeCursor.label}</em>
-            </div>
+            {swarmCursors.map((cur) => (
+              <div
+                key={cur.id}
+                className={`ks-code-cursor ${cur.clicking ? "clicking" : ""} ${cur.grabbing ? "grabbing" : ""}`}
+                style={{
+                  transform: `translate3d(${cur.x.toFixed(1)}px, ${cur.y.toFixed(1)}px, 0) scale(${cur.isPrimary ? 1 : 0.92})`,
+                  color: cur.color,
+                }}
+              >
+                {cur.clicking ? <span className="ks-click-ripple" style={{ borderColor: cur.color }} /> : null}
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M4.2 1.8 4.2 17.6 8.6 13.7 11.8 21.4 15 20 11.9 12.4 18.2 12.2Z" stroke="#fff" strokeWidth="1.7" strokeLinejoin="round" />
+                </svg>
+                <em style={{ background: cur.color }}>{cur.label}</em>
+              </div>
+            ))}
           </div>
         ) : null}
       </div>
@@ -1119,7 +1167,7 @@ export function AICodeStreamPanel({
             className={`kcs-play-btn ${replaying ? "stop" : ""}`}
             onClick={onToggleReplay}
           >
-            {replaying ? <><Pause size={12} /> 结束并接管</> : <><Play size={12} /> 代码建轨回放</>}
+            {replaying ? <><Pause size={12} /> 结束并接管</> : <><Play size={12} /> 建轨回放</>}
           </button>
           <div className="kcs-speed-group">
             {([1, 2, 4] as const).map((sp) => (
@@ -1246,7 +1294,6 @@ export function LiveAIEditFX({
 
   useEffect(() => {
     if (!active) return;
-    const source = new EventSource("/api/events");
     const onTrace = (ev: MessageEvent) => {
       try {
         const data = JSON.parse(String(ev.data)) as { layerId?: string; color?: string };
@@ -1261,11 +1308,10 @@ export function LiveAIEditFX({
         fireBurst(detail.layerId, detail.color ?? "#38BDF8");
       }
     };
-    source.addEventListener("ai-trace", onTrace as EventListener);
+    const unsub = subscribePanelEvent("ai-trace", onTrace);
     window.addEventListener("kanvis:live-trace", onCustomTrace);
-    source.onerror = () => source.close();
     return () => {
-      source.close();
+      unsub();
       window.removeEventListener("kanvis:live-trace", onCustomTrace);
       if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
     };

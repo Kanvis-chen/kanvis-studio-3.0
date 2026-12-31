@@ -34,9 +34,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "DollyZoom"
+      }
     },
     {
       "id": "fx-02-kenburnsbreath",
@@ -58,9 +56,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "KenBurnsBreath"
+      }
     },
     {
       "id": "fx-03-punchzoomhighlight",
@@ -82,9 +78,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fde047"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "PunchZoomHighlight"
+      }
     },
     {
       "id": "fx-04-spatialcamera",
@@ -106,9 +100,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#f472b6"
-      },
-      "backgroundOpacity": 0.86,
-      "componentId": "SpatialCamera"
+      }
     },
     {
       "id": "fx-05-cameratrackpan",
@@ -130,9 +122,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#a78bfa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "CameraTrackPan"
+      }
     },
     {
       "id": "fx-06-whippanblur",
@@ -154,9 +144,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fb7185"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "WhipPanBlur"
+      }
     },
     {
       "id": "fx-07-parallaxscroll",
@@ -178,9 +166,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#34d399"
-      },
-      "backgroundOpacity": 0.86,
-      "componentId": "ParallaxScroll"
+      }
     },
     {
       "id": "fx-08-overviewtodetail",
@@ -202,9 +188,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#60a5fa"
-      },
-      "backgroundOpacity": 0.86,
-      "componentId": "OverviewToDetail"
+      }
     },
     {
       "id": "fx-09-screenzoomcallout",
@@ -226,9 +210,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "ScreenZoomCallout"
+      }
     },
     {
       "id": "fx-10-textbehindsubject",
@@ -250,9 +232,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.18,
-      "componentId": "TextBehindSubject"
+      }
     },
     {
       "id": "fx-11-mattingalpha",
@@ -274,9 +254,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fde047"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "MattingAlpha"
+      }
     },
     {
       "id": "fx-12-dynamicreflow",
@@ -298,9 +276,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#f472b6"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "DynamicReflow"
+      }
     },
     {
       "id": "fx-13-videoinset",
@@ -322,9 +298,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#a78bfa"
-      },
-      "backgroundOpacity": 0.55,
-      "componentId": "VideoInset"
+      }
     },
     {
       "id": "fx-14-spotlightdim",
@@ -346,9 +320,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fb7185"
-      },
-      "backgroundOpacity": 0.35,
-      "componentId": "SpotlightDim"
+      }
     },
     {
       "id": "fx-15-comparesplit",
@@ -370,9 +342,7 @@
         "item2": "一键 30 秒",
         "item3": "要点三",
         "accentColor": "#34d399"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "CompareSplit"
+      }
     },
     {
       "id": "fx-16-beforeafter",
@@ -394,9 +364,7 @@
         "item2": "电影级高级感",
         "item3": "要点三",
         "accentColor": "#60a5fa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "BeforeAfter"
+      }
     },
     {
       "id": "fx-17-evidencecard",
@@ -418,9 +386,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "EvidenceCard"
+      }
     },
     {
       "id": "fx-18-devicemockup",
@@ -442,9 +408,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "DeviceMockup"
+      }
     },
     {
       "id": "fx-19-fadeupentrance",
@@ -466,9 +430,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fde047"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "FadeUpEntrance"
+      }
     },
     {
       "id": "fx-20-popinbounce",
@@ -490,9 +452,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#f472b6"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "PopInBounce"
+      }
     },
     {
       "id": "fx-21-blurfocusin",
@@ -514,9 +474,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#a78bfa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "BlurFocusIn"
+      }
     },
     {
       "id": "fx-22-tiltin3d",
@@ -538,9 +496,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fb7185"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "TiltIn3D"
+      }
     },
     {
       "id": "fx-23-idlefloatdrift",
@@ -562,9 +518,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#34d399"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "IdleFloatDrift"
+      }
     },
     {
       "id": "fx-24-magicmovemorph",
@@ -586,9 +540,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#60a5fa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "MagicMoveMorph"
+      }
     },
     {
       "id": "fx-25-cardflip3d",
@@ -610,9 +562,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "CardFlip3D"
+      }
     },
     {
       "id": "fx-26-staggerwavelist",
@@ -634,9 +584,7 @@
         "item2": "一键套用",
         "item3": "直接导出",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "StaggerWaveList"
+      }
     },
     {
       "id": "fx-27-stampslamshake",
@@ -658,9 +606,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fde047"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "StampSlamShake"
+      }
     },
     {
       "id": "fx-28-maskreveal",
@@ -682,9 +628,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#f472b6"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "MaskReveal"
+      }
     },
     {
       "id": "fx-29-wipetransition",
@@ -706,9 +650,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#a78bfa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "WipeTransition"
+      }
     },
     {
       "id": "fx-30-scantransition",
@@ -730,9 +672,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fb7185"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "ScanTransition"
+      }
     },
     {
       "id": "fx-31-titlereveal",
@@ -754,9 +694,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#34d399"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "TitleReveal"
+      }
     },
     {
       "id": "fx-32-highlighterswipe",
@@ -778,9 +716,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#60a5fa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "HighlighterSwipe"
+      }
     },
     {
       "id": "fx-33-keywordburst",
@@ -802,9 +738,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "KeywordBurst"
+      }
     },
     {
       "id": "fx-34-wordcloudcycle",
@@ -826,9 +760,7 @@
         "item2": "商业IP",
         "item3": "教程拆解",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "WordCloudCycle"
+      }
     },
     {
       "id": "fx-35-counterticker",
@@ -850,9 +782,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fde047"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "CounterTicker"
+      }
     },
     {
       "id": "fx-36-metricfocus",
@@ -874,9 +804,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#f472b6"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "MetricFocus"
+      }
     },
     {
       "id": "fx-37-linetrend",
@@ -898,9 +826,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#a78bfa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "LineTrend"
+      }
     },
     {
       "id": "fx-38-barchart",
@@ -922,9 +848,7 @@
         "item2": "抖音",
         "item3": "小红书",
         "accentColor": "#fb7185"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "BarChart"
+      }
     },
     {
       "id": "fx-39-trimpathflow",
@@ -946,9 +870,7 @@
         "item2": "AI 匹配",
         "item3": "极速导出",
         "accentColor": "#34d399"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "TrimPathFlow"
+      }
     },
     {
       "id": "fx-40-liquidglasscard",
@@ -970,9 +892,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#60a5fa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "LiquidGlassCard"
+      }
     },
     {
       "id": "fx-41-glasspanel",
@@ -994,9 +914,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "GlassPanel"
+      }
     },
     {
       "id": "fx-42-papercontrastcard",
@@ -1018,9 +936,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "PaperContrastCard"
+      }
     },
     {
       "id": "fx-43-shallowdof",
@@ -1042,9 +958,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fde047"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "ShallowDoF"
+      }
     },
     {
       "id": "fx-44-vignetteframe",
@@ -1066,9 +980,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#f472b6"
-      },
-      "backgroundOpacity": 0.35,
-      "componentId": "VignetteFrame"
+      }
     },
     {
       "id": "fx-45-particlefield",
@@ -1090,9 +1002,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#a78bfa"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "ParticleField"
+      }
     },
     {
       "id": "fx-46-waveformmetric",
@@ -1114,9 +1024,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#fb7185"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "WaveformMetric"
+      }
     },
     {
       "id": "fx-47-progressring",
@@ -1138,9 +1046,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#34d399"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "ProgressRing"
+      }
     },
     {
       "id": "fx-48-lowerthird",
@@ -1162,9 +1068,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#60a5fa"
-      },
-      "backgroundOpacity": 0.78,
-      "componentId": "LowerThird"
+      }
     },
     {
       "id": "fx-49-chaptermarker",
@@ -1186,9 +1090,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#2fd6a3"
-      },
-      "backgroundOpacity": 0.72,
-      "componentId": "ChapterMarker"
+      }
     },
     {
       "id": "fx-50-sfxbeattrack",
@@ -1210,9 +1112,7 @@
         "item2": "要点二",
         "item3": "要点三",
         "accentColor": "#38bdf8"
-      },
-      "backgroundOpacity": 0.84,
-      "componentId": "SfxBeatTrack"
+      }
     }
   ]
 }

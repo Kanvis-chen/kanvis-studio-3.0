@@ -4,19 +4,40 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
+  addArtifactLayer,
+  applyArtifactBatch,
   applyOperationsInputSchema,
+  applyProjectOperations,
   artifactBatchOperationSchema,
+  assetRoleSchema,
+  captionStyleSchema,
   editableLayerSchema,
+  evaluateEditability,
   exportArtifactToFcpxml,
   exportArtifactToOpenFilmHtml,
   MARKER_COLORS,
+  MOTION_CATALOG,
 } from "@visualhyper/core";
 import { z } from "zod";
 
+import { ingestLocalAsset, stagePublishBundle } from "./asset-ingest.js";
 import type { ArtifactStore } from "./artifact-store.js";
+import {
+  batchAddArtifactLayers,
+  MCP_EXTERNAL_MCP_INSTRUCTIONS,
+  resolveDesktopDraftSettings,
+  setProjectCaptionsAndTrack,
+} from "./draft-helpers.js";
 import type { MarkerStore } from "./marker-store.js";
 import type { PreviewManager } from "./preview-manager.js";
 import type { ProjectStore } from "./project-store.js";
+import { detectLocalRemotionCli, inspectRemotionProject } from "./remotion-intake.js";
+import {
+  importRemotionCompositionToProject,
+  importRemotionNativeToProject,
+  renderRemotionPreview,
+  syncArtifactRemotionDirtyState,
+} from "./remotion-renderer.js";
 import type { RenderJobManager } from "./render-job-manager.js";
 
 const SERVER_NAME = "kanvis-studio-external-mcp";
@@ -176,6 +197,7 @@ const TOOLS: McpTool[] = [
       properties: {
         baseRevision: { type: "integer", minimum: 0, description: "Current project revision. Get this from kanvis_list_projects." },
         label: { type: "string", maxLength: 200, description: "Optional label for this edit batch." },
+        dryRun: { type: "boolean", description: "If true, simulate in memory and return editabilityReport without persisting or incrementing revision." },
         operations: {
           type: "array",
           minItems: 1,
@@ -192,7 +214,24 @@ const TOOLS: McpTool[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     handler: async (args, ctx) => {
-      const input = applyOperationsInputSchema.parse(args);
+      const { dryRun, ...rest } = z.object({ dryRun: z.boolean().optional() }).passthrough().parse(args);
+      const input = applyOperationsInputSchema.parse(rest);
+      if (dryRun) {
+        const current = await ctx.projectStore.load();
+        const simulated = applyProjectOperations(current, input).project;
+        const resolved = await ctx.artifactStore.load();
+        const editabilityReport = evaluateEditability(simulated, resolved?.artifact ?? null, { mode: "warn" });
+        return toolResult(
+          `Dry-run succeeded for ${input.operations.length} operation(s). Revision unchanged (${current.revision}).`,
+          {
+            dryRun: true,
+            currentRevision: current.revision,
+            projectedRevision: simulated.revision,
+            operationsCount: input.operations.length,
+            editabilityReport,
+          },
+        );
+      }
       const project = await ctx.projectStore.apply(input);
       if (input.operations.some((operation) => operation.type !== "project.setStatus")) await ctx.artifactStore.markRenderDirty();
       return toolResult(
@@ -255,6 +294,7 @@ const TOOLS: McpTool[] = [
       properties: {
         baseRevision: { type: "integer", minimum: 0, description: "Current artifact.editRevision from kanvis_get_artifact." },
         label: { type: "string", maxLength: 200, description: "Optional human-readable label for the undo history." },
+        dryRun: { type: "boolean", description: "If true, simulate in memory and return editabilityReport without persisting." },
         operations: {
           type: "array",
           minItems: 1,
@@ -270,9 +310,31 @@ const TOOLS: McpTool[] = [
       const input = z.object({
         baseRevision: z.number().int().nonnegative(),
         label: z.string().min(1).max(200).optional(),
+        dryRun: z.boolean().optional(),
         operations: z.array(artifactBatchOperationSchema).min(1).max(100),
       }).strict().parse(args);
-      const resolved = await ctx.artifactStore.applyBatch(input);
+      if (input.dryRun) {
+        const current = await ctx.artifactStore.load();
+        if (!current) throw new Error("No Kanvis artifact is available to simulate.");
+        const simulated = syncArtifactRemotionDirtyState(applyArtifactBatch({ artifact: current.artifact, baseRevision: input.baseRevision, label: input.label, operations: input.operations }));
+        const project = await ctx.projectStore.load();
+        const editabilityReport = evaluateEditability(project, simulated, { mode: "warn" });
+        return toolResult(
+          `Dry-run succeeded for ${input.operations.length} layer operation(s). editRevision unchanged (${current.artifact.editRevision}).`,
+          {
+            dryRun: true,
+            currentEditRevision: current.artifact.editRevision,
+            projectedEditRevision: simulated.editRevision,
+            operationsCount: input.operations.length,
+            editabilityReport,
+          },
+        );
+      }
+      const resolved = await ctx.artifactStore.applyBatch({
+        baseRevision: input.baseRevision,
+        label: input.label,
+        operations: input.operations,
+      });
       await ctx.artifactStore.synchronizeGeneratedOverlay(await ctx.projectStore.load());
       return toolResult(
         `Applied ${input.operations.length} layer edit(s) as one undoable revision (${resolved.artifact.editRevision}).`,
@@ -287,6 +349,7 @@ const TOOLS: McpTool[] = [
       type: "object",
       properties: {
         baseRevision: { type: "integer", minimum: 0 },
+        dryRun: { type: "boolean", description: "If true, simulate in memory and return editabilityReport without persisting." },
         layer: { type: "object", required: ["id", "kind", "startFrame", "durationFrames", "x", "y", "width", "height", "rotation", "opacity", "visible", "locked"] },
       },
       required: ["baseRevision", "layer"],
@@ -297,9 +360,27 @@ const TOOLS: McpTool[] = [
       const addableLayerSchema = editableLayerSchema.omit({ allowedEdits: true, deleted: true });
       const input = z.object({
         baseRevision: z.number().int().nonnegative(),
+        dryRun: z.boolean().optional(),
         layer: addableLayerSchema,
       }).strict().parse(args);
-      const resolved = await ctx.artifactStore.addLayer(input);
+      if (input.dryRun) {
+        const current = await ctx.artifactStore.load();
+        if (!current) throw new Error("No Kanvis artifact is available to simulate.");
+        const simulated = syncArtifactRemotionDirtyState(addArtifactLayer({ artifact: current.artifact, baseRevision: input.baseRevision, layer: input.layer }));
+        const project = await ctx.projectStore.load();
+        const editabilityReport = evaluateEditability(project, simulated, { mode: "warn" });
+        return toolResult(
+          `Dry-run succeeded for adding layer ${input.layer.id}. editRevision unchanged (${current.artifact.editRevision}).`,
+          {
+            dryRun: true,
+            currentEditRevision: current.artifact.editRevision,
+            projectedEditRevision: simulated.editRevision,
+            layerId: input.layer.id,
+            editabilityReport,
+          },
+        );
+      }
+      const resolved = await ctx.artifactStore.addLayer({ baseRevision: input.baseRevision, layer: input.layer });
       await ctx.artifactStore.synchronizeGeneratedOverlay(await ctx.projectStore.load());
       return toolResult(`Added layer ${input.layer.id} at editRevision ${resolved.artifact.editRevision}.`, { artifact: resolved.artifact });
     },
@@ -404,6 +485,330 @@ const TOOLS: McpTool[] = [
       return toolResult(`Generated ${fileName} (${content.length} chars).`, { format: input.format, fileName, content });
     },
   },
+  {
+    name: "kanvis_get_capabilities",
+    description: "Return Kanvis Studio workbench version, supported engines, BYO Remotion CLI detection status, canvas limits, and editability harness thresholds.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (_args, ctx) => {
+      const cli = detectLocalRemotionCli(ctx.projectStore.projectDir);
+      const resolved = await ctx.artifactStore.load();
+      const draftSettings = resolveDesktopDraftSettings();
+      return toolResult("Kanvis Studio capabilities retrieved.", {
+        appVersion: "1.0.14",
+        serverVersion: SERVER_VERSION,
+        defaultProjectsDir: draftSettings.defaultProjectsDir,
+        recentProjectsCount: draftSettings.recentProjectsCount,
+        engines: ["native-svg-html", "hyperframes", "byo-remotion-tsx"],
+        remotionCli: {
+          detected: Boolean(cli.localRemotionBin),
+          hasLocalNodeModules: cli.hasLocalNodeModules,
+          binPath: cli.localRemotionBin ?? null,
+          bundled: false,
+        },
+        canvasLimits: { maxWidth: 3840, maxHeight: 3840, maxFps: 120, supportedAspects: ["16:9", "9:16", "1:1", "3:4", "4:3"] },
+        harnessThresholds: { minCaptionEditableRatio: 0.5, minMotionParamEditableRatio: 0.5, maxBakedLayerRatio: 0.5, safeMarginRatio: 0.045 },
+        currentCanvas: resolved?.artifact.canvas ?? null,
+      });
+    },
+  },
+  {
+    name: "kanvis_list_motion_catalog",
+    description: "List built-in MOTION_CATALOG components and any imported Remotion TSX components in the current project, including propsSchema and supported layouts.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (_args, ctx) => {
+      const resolved = await ctx.artifactStore.load();
+      const importedRemotion = (resolved?.artifact.editableLayers ?? [])
+        .filter((l) => !l.deleted && l.kind === "motion-component" && (l.motionProps as Record<string, unknown> | undefined)?._runtime === "remotion-tsx")
+        .map((l) => {
+          const mp = (l.motionProps ?? {}) as Record<string, unknown>;
+          return {
+            layerId: l.id,
+            componentId: l.componentId ?? String(mp._compositionId ?? ""),
+            name: l.name ?? l.id,
+            runtime: "remotion-tsx",
+            entryMode: mp._entryMode ?? "composition",
+            sourceHash: mp._sourceHash ?? "",
+            propsSchema: mp._propsSchema ?? {},
+          };
+        });
+      const builtIn = MOTION_CATALOG.map((item) => ({
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        description: item.description,
+        propsSchema: item.propsSchema,
+        layouts: item.layouts ?? ["landscape", "portrait"],
+      }));
+      return toolResult(`Found ${builtIn.length} built-in motion components and ${importedRemotion.length} imported Remotion layer(s).`, {
+        builtIn,
+        importedRemotion,
+      });
+    },
+  },
+  {
+    name: "kanvis_list_assets",
+    description: "List registered project assets including assetId, semantic role, sha256, dimensions, fps, durationMs, codec, and hasAlpha.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (_args, ctx) => {
+      const project = await ctx.projectStore.load();
+      return toolResult(`Found ${project.assets.length} registered asset(s).`, { assets: project.assets });
+    },
+  },
+  {
+    name: "kanvis_ingest_asset",
+    description: "Safely ingest a local media file into the project assets/ directory by path (no Base64), with sha256 deduplication, ffprobe metadata enrichment, and automatic proxy transcoding for qtrle .mov / oversized .wav.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sourcePath: { type: "string", minLength: 1, maxLength: 2048 },
+        role: { type: "string", enum: [...assetRoleSchema.options] },
+        name: { type: "string", maxLength: 140 },
+        allowBakedMedia: { type: "boolean" },
+      },
+      required: ["sourcePath", "role"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, ctx) => {
+      const input = z.object({
+        sourcePath: z.string().min(1).max(2_048),
+        role: assetRoleSchema,
+        name: z.string().min(1).max(140).optional(),
+        allowBakedMedia: z.boolean().optional(),
+      }).strict().parse(args);
+      const res = await ingestLocalAsset({
+        projectDir: ctx.projectStore.projectDir,
+        projectStore: ctx.projectStore,
+        ...input,
+      });
+      return toolResult(
+        res.deduplicated
+          ? `Asset already registered (deduplicated by sha256): ${res.asset.id}.`
+          : `Ingested asset ${res.asset.id} (${res.asset.role ?? "other"}).`,
+        res,
+      );
+    },
+  },
+  {
+    name: "kanvis_stage_publish_bundle",
+    description: "Validate video/cover platform specifications and stage a PublishBundle JSON aligned with the local 127.0.0.1:18765 distribution bridge.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", maxLength: 2048 },
+        outputIndex: { type: "integer", minimum: 0 },
+        cover3x4AssetId: { type: "string", maxLength: 160 },
+        cover4x3AssetId: { type: "string", maxLength: 160 },
+        platforms: { type: "array", minItems: 1, items: { type: "string" } },
+        title: { type: "string", minLength: 1, maxLength: 200 },
+        body: { type: "string", maxLength: 10000 },
+        tags: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
+      },
+      required: ["platforms", "title"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async (args, ctx) => {
+      const input = z.object({
+        videoPath: z.string().min(1).max(2_048).optional(),
+        outputIndex: z.number().int().nonnegative().optional(),
+        cover3x4AssetId: z.string().min(1).max(160).optional(),
+        cover4x3AssetId: z.string().min(1).max(160).optional(),
+        platforms: z.array(z.string().min(1)).min(1),
+        title: z.string().min(1).max(200),
+        body: z.string().max(10_000).optional(),
+        tags: z.union([z.string(), z.array(z.string())]).optional(),
+      }).strict().parse(args);
+      const res = await stagePublishBundle({
+        projectDir: ctx.projectStore.projectDir,
+        projectStore: ctx.projectStore,
+        artifactStore: ctx.artifactStore,
+        ...input,
+      });
+      return toolResult(`Staged PublishBundle ${res.bundleId} for ${res.bundle.platforms.join(", ")}.`, res);
+    },
+  },
+  {
+    name: "kanvis_inspect_remotion",
+    description: "Read-only static inspection of a local BYO Remotion project (compositions, defaultProps, Zod propsSchema, protocol components, and local CLI detection).",
+    inputSchema: {
+      type: "object",
+      properties: { sourceDir: { type: "string", minLength: 1, maxLength: 2048 } },
+      required: ["sourceDir"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args) => {
+      const input = z.object({ sourceDir: z.string().min(1).max(2_048) }).strict().parse(args);
+      const inspection = await inspectRemotionProject(input.sourceDir);
+      return toolResult(`Inspected Remotion project ${inspection.sourceName} (${inspection.components.length} composition(s), level=${inspection.level}).`, { inspection });
+    },
+  },
+  {
+    name: "kanvis_import_remotion",
+    description: "Import a local BYO Remotion project (standard Composition or MOTION_COMPONENTS protocol) into the active Kanvis timeline as editable motion-component layer(s).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sourceDir: { type: "string", minLength: 1, maxLength: 2048 },
+        mode: { type: "string", enum: ["auto", "composition", "protocol"] },
+        entryPoint: { type: "string", maxLength: 512 },
+        compositionId: { type: "string", maxLength: 80 },
+        startFrame: { type: "integer", minimum: 0 },
+        durationFrames: { type: "integer", minimum: 1 },
+        transparent: { type: "boolean" },
+      },
+      required: ["sourceDir"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async (args, ctx) => {
+      const input = z.object({
+        sourceDir: z.string().min(1).max(2_048),
+        mode: z.enum(["auto", "composition", "protocol"]).default("auto"),
+        entryPoint: z.string().min(1).max(512).optional(),
+        compositionId: z.string().min(1).max(80).optional(),
+        startFrame: z.number().int().nonnegative().optional(),
+        durationFrames: z.number().int().positive().optional(),
+        transparent: z.boolean().optional(),
+      }).strict().parse(args);
+      const res = input.mode === "composition"
+        ? await importRemotionCompositionToProject({ projectDir: ctx.projectStore.projectDir, artifactStore: ctx.artifactStore, ...input })
+        : await importRemotionNativeToProject({ projectDir: ctx.projectStore.projectDir, artifactStore: ctx.artifactStore, ...input });
+      return toolResult(`Imported Remotion project into Kanvis timeline (editRevision=${res.artifact.artifact.editRevision}).`, res);
+    },
+  },
+  {
+    name: "kanvis_render_remotion_preview",
+    description: "Render a still PNG or full video (MP4 or transparent VP9 WebM) for an imported BYO Remotion layer using the user's local Remotion CLI. Requires confirmedExecute=true.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        layerId: { type: "string", minLength: 1, maxLength: 128 },
+        mode: { type: "string", enum: ["still", "video"] },
+        frame: { type: "integer", minimum: 0 },
+        transparent: { type: "boolean" },
+        force: { type: "boolean" },
+        confirmedExecute: { type: "boolean", const: true },
+      },
+      required: ["layerId", "confirmedExecute"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async (args, ctx) => {
+      const input = z.object({
+        layerId: z.string().min(1).max(128),
+        mode: z.enum(["still", "video"]).default("still"),
+        frame: z.number().int().nonnegative().optional(),
+        transparent: z.boolean().optional(),
+        force: z.boolean().optional(),
+        confirmedExecute: z.literal(true),
+      }).strict().parse(args);
+      const res = await renderRemotionPreview({
+        projectDir: ctx.projectStore.projectDir,
+        projectStore: ctx.projectStore,
+        artifactStore: ctx.artifactStore,
+        ...input,
+      });
+      return toolResult(`Rendered Remotion ${res.mode} preview (assetId=${res.assetId}, cached=${res.cached}).`, res);
+    },
+  },
+  {
+    name: "kanvis_batch_add_layers",
+    description: "Add multiple editable timeline layers (video, audio, image, motion-component, text, caption) in one call, auto-extending canvas duration if needed. Supports dryRun=true to validate via four-layer Editability Harness without persisting.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        baseRevision: { type: "integer", minimum: 0 },
+        dryRun: { type: "boolean" },
+        harnessMode: { type: "string", enum: ["warn", "strict"] },
+        autoExtendCanvas: { type: "boolean" },
+        layers: { type: "array", minItems: 1, maxItems: 100, items: { type: "object" } },
+      },
+      required: ["baseRevision", "layers"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async (args, ctx) => {
+      const addableLayerSchema = editableLayerSchema.omit({ allowedEdits: true, deleted: true });
+      const input = z.object({
+        baseRevision: z.number().int().nonnegative(),
+        dryRun: z.boolean().optional(),
+        harnessMode: z.enum(["warn", "strict"]).optional(),
+        autoExtendCanvas: z.boolean().optional(),
+        layers: z.array(addableLayerSchema).min(1).max(100),
+      }).strict().parse(args);
+      const res = await batchAddArtifactLayers({
+        projectStore: ctx.projectStore,
+        artifactStore: ctx.artifactStore,
+        ...input,
+      });
+      return toolResult(
+        res.dryRun
+          ? `Dry-run validated ${res.addedLayerIds.length} layer(s). editRevision unchanged (${res.currentEditRevision}).`
+          : `Added ${res.addedLayerIds.length} editable layer(s) (editRevision=${res.projectedEditRevision}).`,
+        res,
+      );
+    },
+  },
+  {
+    name: "kanvis_set_captions",
+    description: "Batch-set editable captions from structured caption items or an SRT string, synchronizing both project.captions and safe-area editable caption layers on the timeline.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        captions: {
+          type: "array",
+          maxItems: 2000,
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              sceneId: { type: "string" },
+              startMs: { type: "number", minimum: 0 },
+              endMs: { type: "number", minimum: 1 },
+              text: { type: "string" },
+            },
+            required: ["startMs", "endMs", "text"],
+          },
+        },
+        srt: { type: "string", maxLength: 500000 },
+        replace: { type: "boolean", description: "Defaults to true (replace existing captions)." },
+        syncCaptionLayer: { type: "boolean", description: "Defaults to true (sync editable caption layers in safe area)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    handler: async (args, ctx) => {
+      const input = z.object({
+        captions: z.array(z.object({
+          id: z.string().min(1).max(128).optional(),
+          sceneId: z.string().min(1).max(128).optional(),
+          startMs: z.number().nonnegative(),
+          endMs: z.number().positive(),
+          text: z.string().min(1).max(2_000),
+          style: captionStyleSchema.optional(),
+        }).strict()).max(2_000).optional(),
+        srt: z.string().max(500_000).optional(),
+        replace: z.boolean().optional(),
+        syncCaptionLayer: z.boolean().optional(),
+      }).strict().refine((v) => Boolean(v.srt?.trim()) || Boolean(v.captions?.length), "Provide either captions array or srt text.").parse(args);
+      const res = await setProjectCaptionsAndTrack({
+        projectStore: ctx.projectStore,
+        artifactStore: ctx.artifactStore,
+        ...input,
+      });
+      return toolResult(`Synced ${res.captionCount} editable caption(s) (editRevision=${res.artifact.artifact.editRevision}).`, {
+        captionCount: res.captionCount,
+        projectRevision: res.project.revision,
+        editRevision: res.artifact.artifact.editRevision,
+        editabilityReport: res.editabilityReport,
+      });
+    },
+  },
 ];
 
 async function handleJsonRpc(request: JsonRpcRequest, ctx: ExternalMcpContext): Promise<JsonRpcResponse | null> {
@@ -419,8 +824,7 @@ async function handleJsonRpc(request: JsonRpcRequest, ctx: ExternalMcpContext): 
           protocolVersion: PROTOCOL_VERSION,
           capabilities: { tools: {} },
           serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
-          instructions:
-            "Operate the Kanvis Studio video workbench. Call kanvis_list_projects first, then kanvis_get_artifact to read the current edit revision before applying operations with kanvis_apply_operations. Do not edit generated HyperFrames HTML directly.",
+          instructions: MCP_EXTERNAL_MCP_INSTRUCTIONS,
         },
       };
     }

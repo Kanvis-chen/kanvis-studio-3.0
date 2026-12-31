@@ -114,68 +114,85 @@ export const PREVIEW_BRIDGE_SOURCE = String.raw`(function(){
       const playing=message.playing===true;
       const timelines=window.__timelines&&Object.values(window.__timelines);
       const timeline=timelines&&timelines[timelines.length-1];
-      if(timeline&&typeof timeline.seek==="function"){
+      const hasGsapTimeline=Boolean(timeline&&typeof timeline.seek==="function");
+      if(hasGsapTimeline){
         timeline.seek(time,false);
         // 播放时让 GSAP timeline 正常运行，暂停时停在当前帧
         if(playing&&typeof timeline.play==="function"){timeline.play();}
         else if(typeof timeline.pause==="function"){timeline.pause();}
       }
-      // GSAP timeline 播放时：完全交给 timeline 控制动画，不手动干预 .clip 可见性
-      // 只在暂停时（逐帧 seek）手动计算 .clip 可见性
-      if(!playing){
-        document.querySelectorAll(".clip").forEach(function(clip){
-          const start=Number(clip.dataset.start||0),duration=Number(clip.dataset.duration||0);
-          const active=time>=start&&time<start+duration;
-          // 转场支持：fade 通过 opacity 过渡，dissolve 通过 visibility 过渡
-          var transitionInType=clip.dataset.kanvisTransitionIn;
-          var transitionOutType=clip.dataset.kanvisTransitionOut;
-          var inDur=Number(clip.dataset.kanvisTransitionInDuration||400)/1000;
-          var outDur=Number(clip.dataset.kanvisTransitionOutDuration||400)/1000;
-          if(active){
-            clip.style.visibility="visible";
-            if(transitionInType==="fade"||transitionInType==="dissolve"){
-              var elapsedIn=time-start;
-              var progressIn=Math.min(1,elapsedIn/inDur);
-              clip.style.opacity=String(progressIn);
-              clip.style.transition="opacity "+inDur+"s linear";
-            }
+      // 仅对非生成层的原生 GSAP 片段在播放时交由 timeline 控制；
+      // 所有生成叠加层（data-kanvis-generated-layer）以及无 GSAP timeline 的工程，
+      // 播放与暂停时均严格按 [start, start+duration) 控制显隐，防止未出场的高 z-index 静态首帧盖死画面！
+      document.querySelectorAll(".clip").forEach(function(clip){
+        const isGenerated=clip.hasAttribute("data-kanvis-generated-layer");
+        if(playing&&hasGsapTimeline&&!isGenerated){
+          clip.style.visibility="";
+          clip.style.transition="";
+          return;
+        }
+        const start=Number(clip.dataset.start||0),duration=Number(clip.dataset.duration||0);
+        const active=time>=start&&time<start+duration;
+        var transitionInType=clip.dataset.kanvisTransitionIn;
+        var transitionOutType=clip.dataset.kanvisTransitionOut;
+        var inDur=Number(clip.dataset.kanvisTransitionInDuration||400)/1000;
+        var outDur=Number(clip.dataset.kanvisTransitionOutDuration||400)/1000;
+        if(active){
+          clip.style.visibility="visible";
+          if(!playing&&(transitionInType==="fade"||transitionInType==="dissolve")){
+            var elapsedIn=time-start;
+            var progressIn=Math.min(1,elapsedIn/inDur);
+            clip.style.opacity=String(progressIn);
+            clip.style.transition="opacity "+inDur+"s linear";
           }else{
-            if(transitionOutType==="fade"||transitionOutType==="dissolve"){
-              var end=start+duration;
-              if(time>=end&&time<end+outDur){
-                clip.style.visibility="visible";
-                var progressOut=1-Math.min(1,(time-end)/outDur);
-                clip.style.opacity=String(progressOut);
-                clip.style.transition="opacity "+outDur+"s linear";
-              }else{
-                clip.style.visibility="hidden";
-                clip.style.opacity="";
-                clip.style.transition="";
-              }
+            clip.style.transition="";
+          }
+        }else{
+          if(!playing&&(transitionOutType==="fade"||transitionOutType==="dissolve")){
+            var end=start+duration;
+            if(time>=end&&time<end+outDur){
+              clip.style.visibility="visible";
+              var progressOut=1-Math.min(1,(time-end)/outDur);
+              clip.style.opacity=String(progressOut);
+              clip.style.transition="opacity "+outDur+"s linear";
             }else{
               clip.style.visibility="hidden";
               clip.style.opacity="";
               clip.style.transition="";
             }
+          }else{
+            clip.style.visibility="hidden";
+            clip.style.transition="";
           }
-        });
-      }else{
-        // 播放时清除 bridge 残留的 inline 样式，让 GSAP timeline 完全接管
-        document.querySelectorAll(".clip").forEach(function(clip){
-          clip.style.visibility="";
-          clip.style.transition="";
-          // 不清除 opacity — 让 GSAP 接管
-        });
-      }
+        }
+      });
       document.querySelectorAll("video,audio").forEach(function(media){
-        const start=Number(media.dataset.start||0),mediaStart=Number(media.dataset.mediaStart||start);
+        const start=Number(media.dataset.start||0);
+        const hasMediaStart=media.dataset.mediaStart!==undefined&&media.dataset.mediaStart!=="";
+        const mediaStart=hasMediaStart?Number(media.dataset.mediaStart||0):start;
         const attrDuration=Number(media.dataset.duration);
         const duration=Number.isFinite(attrDuration)&&attrDuration>0?attrDuration:(Number.isFinite(media.duration)&&media.duration>0?media.duration:Infinity);
         const active=time>=start&&time<start+duration;
-        const target=Math.max(0,time-start+mediaStart);
-        if(Math.abs((media.currentTime||0)-target)>(playing ? .22 : .04)){try{media.currentTime=target}catch{}}
         media.muted=true;
-        if(playing&&active){void media.play().catch(function(){})}else media.pause();
+        if(!active){
+          if(!media.paused){try{media.pause();}catch{}}
+          // 仅在即将出场前 0.35s 轻预热到起点，避免对所有未出场视频每帧疯狂 seek 打爆硬件解码器
+          const lead=start-time;
+          if(lead>0&&lead<=0.35&&media.readyState>=1&&!media.seeking&&Math.abs((media.currentTime||0)-mediaStart)>0.15){
+            try{media.currentTime=mediaStart;}catch{}
+          }
+          return;
+        }
+        const target=Math.max(0,time-start+mediaStart);
+        const driftLimit=playing?0.40:0.05;
+        if(!media.seeking&&Math.abs((media.currentTime||0)-target)>driftLimit){
+          try{media.currentTime=target;}catch{}
+        }
+        if(playing){
+          if(media.paused){void media.play().catch(function(){});}
+        }else{
+          if(!media.paused){try{media.pause();}catch{}}
+        }
       });
       if(typeof window.__hfSeek==="function"){window.__hfSeek(time);}
       kanvisApplyTrackControls(window.__KANVIS_PREVIEW_TRACK_CONTROLS__);

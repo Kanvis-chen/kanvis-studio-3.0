@@ -1,6 +1,6 @@
 # Kanvis Studio 3.0
 
-> Local-first, browser-based AI video editing workbench with auto-editing skills, a CapCut-aligned timeline, built-in SVG motion catalog, AI-assisted caption editing, and pluggable render engines.
+> Local-first, browser-based AI video editing workbench with auto-editing skills, a multi-track NLE timeline, built-in SVG motion catalog, AI-assisted caption editing, and pluggable render engines.
 
 <p align="center">
   <a href="https://kanvis-chen.github.io/kanvis-site/"><strong>🌐 官方网站 (Kanvis Site)</strong></a>
@@ -73,7 +73,7 @@ https://github.com/user-attachments/assets/63d31b92-d37c-44f8-af6a-bc21eff7885e
 
 ## What it does
 
-- **CapCut-aligned timeline** — always-visible multi-track timeline with drag, trim, ripple delete, magnetic snapping, and J/K/L playback shortcuts
+- **Multi-track NLE timeline** — always-visible multi-track timeline with drag, trim, ripple delete, magnetic snapping, and J/K/L playback shortcuts
 - **Visual canvas** — selectable, draggable, resizable layers with live preview
 - **Caption editor** — AI-assisted subtitle timing, style presets, and per-word styling
 - **Multi-layer editing** — text, images, video, picture-in-picture, auto-subtitles, zoom effects, transitions
@@ -177,12 +177,14 @@ pnpm dev         # start dev server with HMR
 ```
 
 
-## 支持作者与答疑
+## 桌面安装包与开源边界
 
-若本开源工作台对你有帮助，可一次性买断加入永久答疑群（399 元，不是年费），并附赠知识库。
+本仓库（`packages/` 核心工作台引擎、协议与 MCP 服务）遵循 **MIT 协议** 开源，持续同步核心能力迭代；同时提供免配环境、双击即用的桌面客户端安装包：
 
-- 说明与购买：[**介绍一下我的商业社群圈子（附开源商业方法论+实战经验）**](https://mp.weixin.qq.com/s/4dPWx-6p5-vXBbEScx5U3w)
-- 付款后加微信 `CXYX011`（备注「社群」）
+- **最新桌面版下载**：前往 [Kanvis Studio Releases](https://github.com/Kanvis-chen/kanvis-studio-updates/releases/latest) 或访问 [Kanvis 官方网站](https://kanvis-chen.github.io/kanvis-site/)
+- **免费开放核心能力**：完整多轨剪辑、专业快捷键、离线语音识别字幕与人声降噪、内置 AI 对话与画布批注、双比例封面、多版本 A/B 剪辑对比、以及无水印 MP4 导出。
+- **零软件会员费说明**：桌面客户端支持自由配置自有 OpenAI 兼容接口或免费直连本机已安装的 CLI Agent；也可按需接入国内直连算力通道（算力余额归用户本人自由使用，不与本软件绑死），达到阈值后自动开启桌面端进阶工作流功能。
+- **创作者独立商业交流社群（与软件权限完全独立）**：[**介绍一下我的商业社群圈子（附开源商业方法论+实战经验）**](https://mp.weixin.qq.com/s/4dPWx-6p5-vXBbEScx5U3w)（作者微信：`CXYX011`）
 
 <p>
   <a href="https://mp.weixin.qq.com/s/4dPWx-6p5-vXBbEScx5U3w">
@@ -191,8 +193,6 @@ pnpm dev         # start dev server with HMR
   <br />
   <sub>微信扫码阅读全文：《介绍一下我的商业社群圈子（附开源商业方法论+实战经验）》</sub>
 </p>
-
-详情以文章为准，请勿仅凭此处摘要下单。
 
 ## License
 

@@ -782,23 +782,243 @@
   inset: 0;
   z-index: 620;
   pointer-events: none;
+  overflow: hidden;
 }
-.ks-live-fx-pill {
+.ks-takeover-frame {
   position: fixed;
-  top: 56px;
+  inset: 0;
+  pointer-events: none;
+  border: 3px solid rgba(56, 189, 248, 0.92);
+  box-shadow:
+    inset 0 0 36px rgba(56, 189, 248, 0.36),
+    inset 0 0 96px rgba(37, 99, 235, 0.18);
+  animation: ksTakeoverPulse 1.6s ease-in-out infinite;
+  transition: opacity 0.25s ease;
+}
+.ks-takeover-frame.is-fast {
+  border-width: 1px;
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.14);
+  animation: none;
+}
+.ks-takeover-capsule {
+  position: fixed;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 640;
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 14px;
+  gap: 8px;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 5px 7px 5px 12px;
   border-radius: 999px;
-  background: rgba(10, 14, 28, 0.9);
-  border: 1px solid rgba(56, 189, 248, 0.65);
+  background: rgba(9, 13, 24, 0.92);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(56, 189, 248, 0.58);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 0 22px rgba(56, 189, 248, 0.24);
   color: #e0f2fe;
-  font-size: 12px;
+  font-size: 11.5px;
+  animation: ksSlideIn 0.2s ease-out;
+}
+.ks-takeover-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+  flex: none;
+  animation: ksPulse 1.1s ease-in-out infinite;
+}
+.ks-takeover-agent {
   font-weight: 700;
-  box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+.ks-takeover-text {
+  color: #f1f5f9;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-takeover-btn {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+  transition: background 0.14s, border-color 0.14s;
+}
+.ks-takeover-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+}
+.ks-takeover-btn.is-stop {
+  border-color: rgba(56, 189, 248, 0.48);
+  background: rgba(14, 165, 233, 0.22);
+  color: #bae6fd;
+}
+.ks-takeover-btn.is-stop:hover {
+  background: rgba(14, 165, 233, 0.38);
+  color: #ffffff;
+}
+.ks-live-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 635;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  will-change: transform, opacity;
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  filter: drop-shadow(0 0 10px currentColor) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+.ks-live-cursor svg {
+  flex: none;
+  transform-origin: 4px 2px;
+  transition: transform 0.14s ease;
+}
+.ks-live-cursor.is-clicking svg {
+  transform: scale(0.84) translate(1px, 3px);
+}
+.ks-live-cursor.is-dragging svg {
+  transform: rotate(-12deg) scale(1.06);
+}
+.ks-live-cursor-tag {
+  margin-top: 14px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #050811;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+}
+/* 仿真鼠标手里攥起的实体半透明片段卡片（带轨道色条、标题与时长角标） */
+.ks-drag-clip-card {
+  position: absolute;
+  top: 26px;
+  left: 16px;
+  min-width: 132px;
+  max-width: 186px;
+  padding: 6px 10px 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-left-width: 4px;
+  background: rgba(11, 16, 28, 0.90);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform: rotate(-2.4deg);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.58), 0 0 18px rgba(56, 189, 248, 0.22);
+  animation: ksClipPop 0.16s ease-out;
+}
+.ks-drag-clip-title {
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ks-drag-clip-meta {
+  color: #94a3b8;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* 中央画布被激光连线命中的对应图层/字幕微高亮框 */
+.ks-canvas-target-ring {
+  position: fixed;
+  z-index: 626;
+  pointer-events: none;
+  border-radius: 10px;
+  border: 2px solid #38bdf8;
+  animation: ksClipPop 0.2s ease-out;
+  transition: left 0.22s ease, top 0.22s ease, width 0.22s ease, height 0.22s ease, border-color 0.2s ease;
+}
+.ks-canvas-target-badge {
+  position: absolute;
+  top: -11px;
+  right: 10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #050811;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+/* 时间轴磁吸落点蓝色虚线预览框 + 垂直对齐线 */
+.ks-drop-snap-zone {
+  position: fixed;
+  z-index: 628;
+  pointer-events: none;
+  border-radius: 7px;
+  border: 1.5px dashed #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  animation: ksClipPop 0.16s ease-out;
+}
+.ks-drop-snap-guide {
+  position: absolute;
+  left: -1px;
+  top: -18px;
+  bottom: -18px;
+  width: 2px;
+  border-radius: 2px;
+  opacity: 0.9;
+  box-shadow: 0 0 10px currentColor;
+}
+.ks-drop-snap-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #e0f2fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ks-live-cursor-ripple {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  animation: ksRipple 0.55s ease-out forwards;
+}
+.ks-ai-flash {
+  box-shadow: 0 0 0 2px #38bdf8, 0 0 20px rgba(56, 189, 248, 0.72) !important;
+  transition: box-shadow 0.4s ease !important;
+}
+@keyframes ksTakeoverPulse {
+  0%, 100% {
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.24), inset 0 0 68px rgba(37, 99, 235, 0.1);
+  }
+  50% {
+    border-color: rgba(125, 211, 252, 0.92);
+    box-shadow: inset 0 0 38px rgba(56, 189, 248, 0.42), inset 0 0 96px rgba(37, 99, 235, 0.18);
+  }
 }
 
 @keyframes ksBeamDash {
@@ -833,4 +1053,31 @@
 @keyframes ksImpactRing {
   0% { transform: scale(0.4); opacity: 0.95; }
   100% { transform: scale(1.9); opacity: 0; }
+}
+
+/* 纯净浅白主题下增强 AI 接管蓝框与多光标反差 */
+:root[data-theme="light"] .ks-takeover-frame {
+  border: 2.5px solid #0284c7;
+  box-shadow:
+    inset 0 0 26px rgba(2, 132, 199, 0.28),
+    inset 0 0 72px rgba(37, 99, 235, 0.14);
+}
+:root[data-theme="light"] .ks-takeover-frame.is-fast {
+  border-color: rgba(2, 132, 199, 0.65);
+  box-shadow: inset 0 0 14px rgba(2, 132, 199, 0.18);
+}
+:root[data-theme="light"] .ks-takeover-capsule {
+  background: rgba(15, 23, 42, 0.94);
+  border-color: #0284c7;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28), 0 0 18px rgba(2, 132, 199, 0.24);
+}
+:root[data-theme="light"] .ks-live-cursor {
+  filter: drop-shadow(0 0 6px rgba(2, 132, 199, 0.45)) drop-shadow(0 4px 10px rgba(15, 23, 42, 0.35));
+}
+:root[data-theme="light"] .ks-live-cursor-tag {
+  border: 1.5px solid rgba(15, 23, 42, 0.28);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+}
+:root[data-theme="light"] .ks-ai-flash {
+  box-shadow: 0 0 0 2.5px #0284c7, 0 0 18px rgba(2, 132, 199, 0.45) !important;
 }

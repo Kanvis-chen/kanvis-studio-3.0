@@ -18,11 +18,11 @@ describe("Kanvis website integration", () => {
 
   it("opens each workbench path on the matching official page", () => {
     const routed = [
-      [KANVIS_WORKFLOWS_URL, "#skills", "workflows"],
-      [KANVIS_COURSE_URL, "#courses", "courses"],
-      [KANVIS_PERSONAL_SYSTEM_URL, "#service/tier1980", "personal_system"],
-      [KANVIS_ENTERPRISE_URL, "#service/srv-b2b", "enterprise"],
-      [KANVIS_CONSULT_URL, "#service/srv-consult", "consult"],
+      [KANVIS_WORKFLOWS_URL, "#products", "workflows"],
+      [KANVIS_COURSE_URL, "#projects", "courses"],
+      [KANVIS_PERSONAL_SYSTEM_URL, "#partner", "personal_system"],
+      [KANVIS_ENTERPRISE_URL, "#services", "enterprise"],
+      [KANVIS_CONSULT_URL, "#services", "consult"],
     ] as const;
 
     for (const [value, hash, content] of routed) {

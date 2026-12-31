@@ -9,6 +9,8 @@ import {
   upsertProjectJob,
   undoProject,
   visualHyperProjectSchema,
+  type Asset,
+  type Caption,
   type ProjectOperation,
   type Job,
   type VisualHyperProject,
@@ -59,10 +61,81 @@ export class ProjectStore {
     return readFile(this.projectFile).then(() => true).catch(() => false);
   }
 
-  async create(input: { title?: string; overwrite?: boolean } = {}): Promise<VisualHyperProject> {
+  async create(input: {
+    title?: string | undefined;
+    overwrite?: boolean | undefined;
+    blank?: boolean | undefined;
+    width?: number | undefined;
+    height?: number | undefined;
+    fps?: number | undefined;
+    durationMs?: number | undefined;
+  } = {}): Promise<VisualHyperProject> {
     return enqueue(this.projectFile, async () => {
       if (!input.overwrite && await this.exists()) return this.load();
-      const project = createVisualHyperProject(input.title ? { title: input.title } : {});
+      const base = createVisualHyperProject(input.title ? { title: input.title } : {});
+      const project: VisualHyperProject = {
+        ...base,
+        settings: {
+          ...base.settings,
+          ...(input.width !== undefined ? { width: Math.max(160, Math.round(input.width)) } : {}),
+          ...(input.height !== undefined ? { height: Math.max(160, Math.round(input.height)) } : {}),
+          ...(input.fps !== undefined ? { fps: Math.max(15, Math.min(120, Math.round(input.fps))) } : {}),
+          ...(input.durationMs !== undefined ? { durationMs: Math.max(1000, Math.round(input.durationMs)) } : {}),
+        },
+        ...(input.blank ? {
+          scenes: [],
+          captions: [],
+          audio: [],
+          tracks: [
+            { id: "track-scenes", kind: "scene" as const, name: "场景", itemIds: [], locked: false, muted: false },
+            { id: "track-captions", kind: "caption" as const, name: "字幕", itemIds: [], locked: false, muted: false },
+            { id: "track-audio", kind: "audio" as const, name: "音频", itemIds: [], locked: false, muted: false },
+          ],
+        } : {}),
+      };
+      await atomicWriteJson(this.projectFile, project);
+      return project;
+    });
+  }
+
+  async setCaptions(input: { captions: Caption[]; minDurationMs?: number | undefined }): Promise<VisualHyperProject> {
+    return enqueue(this.projectFile, async () => {
+      const current = await this.load();
+      const nextTracks = current.tracks.map((track) =>
+        track.kind === "caption" ? { ...track, itemIds: input.captions.map((c) => c.id) } : track,
+      );
+      const nextDurationMs = input.minDurationMs && input.minDurationMs > current.settings.durationMs
+        ? Math.round(input.minDurationMs)
+        : current.settings.durationMs;
+      const project: VisualHyperProject = {
+        ...current,
+        settings: { ...current.settings, durationMs: nextDurationMs },
+        tracks: nextTracks,
+        captions: input.captions,
+        updatedAt: new Date().toISOString(),
+        revision: current.revision + 1,
+      };
+      await atomicWriteJson(this.projectFile, project);
+      await syncProjectCaptionProjection(this.projectDir, project);
+      return project;
+    });
+  }
+
+  async updateCanvasSettings(patch: { width?: number | undefined; height?: number | undefined; fps?: number | undefined; durationMs?: number | undefined }): Promise<VisualHyperProject> {
+    return enqueue(this.projectFile, async () => {
+      const current = await this.load();
+      const project: VisualHyperProject = {
+        ...current,
+        settings: {
+          ...current.settings,
+          ...(patch.width !== undefined ? { width: Math.max(160, Math.round(patch.width)) } : {}),
+          ...(patch.height !== undefined ? { height: Math.max(160, Math.round(patch.height)) } : {}),
+          ...(patch.fps !== undefined ? { fps: Math.max(15, Math.min(120, Math.round(patch.fps))) } : {}),
+          ...(patch.durationMs !== undefined ? { durationMs: Math.max(1000, Math.round(patch.durationMs)) } : {}),
+        },
+        updatedAt: new Date().toISOString(),
+        revision: current.revision + 1,
+      };
       await atomicWriteJson(this.projectFile, project);
       return project;
     });
@@ -109,7 +182,7 @@ export class ProjectStore {
     });
   }
 
-  async addAsset(input: { asset: { id: string; kind: "image" | "video" | "audio"; name: string; relativePath: string; mimeType: string; durationMs?: number } }): Promise<VisualHyperProject> {
+  async addAsset(input: { asset: Asset }): Promise<VisualHyperProject> {
     return enqueue(this.projectFile, async () => {
       const current = await this.load();
       if (current.assets.some((item) => item.id === input.asset.id)) return current;

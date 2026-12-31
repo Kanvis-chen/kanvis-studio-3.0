@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCaptionAtFrame, resolvePreviewMediaUrl } from "./ArtifactCanvas";
+import { activeCaptionAtFrame, buildMotionTextPatch, extractMotionPrimaryText, resolvePreviewMediaUrl } from "./ArtifactCanvas";
 
 describe("resolvePreviewMediaUrl", () => {
   it("resolves project media against the preview origin", () => {
@@ -27,5 +27,46 @@ describe("activeCaptionAtFrame", () => {
 
   it("does not invent a caption in a timing gap", () => {
     expect(activeCaptionAtFrame(captions, 300, 30)).toBeUndefined();
+  });
+});
+
+describe("motion-component inline text editing helpers", () => {
+  it("extracts primary text from motionProps before falling back to layer.text", () => {
+    expect(extractMotionPrimaryText({
+      name: "开场标题",
+      componentId: "TitleReveal",
+      text: "旧文本",
+      motionProps: { title: "WorkBuddy 电脑操控微信" },
+    })).toBe("WorkBuddy 电脑操控微信");
+  });
+
+  it("builds a synchronized patch updating both motionProps primary key and layer.text", () => {
+    const patch = buildMotionTextPatch(
+      {
+        kind: "motion-component",
+        text: "旧标题",
+        motionProps: { headline: "旧主标题", subtitle: "副标题" },
+        allowedEdits: ["motionProps", "text", "x", "y"],
+      },
+      "新主标题",
+    );
+    expect(patch).toEqual({
+      motionProps: { headline: "新主标题", subtitle: "副标题" },
+      text: "新主标题",
+    });
+  });
+
+  it("omits text when allowedEdits only permits motionProps", () => {
+    const patch = buildMotionTextPatch(
+      {
+        kind: "motion-component",
+        motionProps: { title: "原标题" },
+        allowedEdits: ["motionProps"],
+      },
+      "改后标题",
+    );
+    expect(patch).toEqual({
+      motionProps: { title: "改后标题" },
+    });
   });
 });

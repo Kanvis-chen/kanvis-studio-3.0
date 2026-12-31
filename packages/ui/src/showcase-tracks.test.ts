@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { classifyShowcaseTrack, packShowcaseTracks, pickMainVideoId } from "./showcase-tracks";
+import { buildStepsFromArtifact, resolveShowcaseContentDurationFrames } from "./components/AIShowcaseOverlay";
 
 const defs = [
   { id: "M2", label: "M2 卡片", accent: "#FB923C" },
@@ -59,8 +60,25 @@ describe("showcase track packing", () => {
     ];
     const mainId = pickMainVideoId(layers, 1920, 1080, 1659);
     expect(mainId).toBe("hero");
-    expect(classifyShowcaseTrack(layers[0], mainId)).toBe("V1");
-    expect(classifyShowcaseTrack(layers[1], mainId)).toBe("V2");
-    expect(classifyShowcaseTrack(layers[2], mainId)).toBe("V2");
+    expect(classifyShowcaseTrack(layers[0]!, mainId)).toBe("V1");
+    expect(classifyShowcaseTrack(layers[1]!, mainId)).toBe("V2");
+    expect(classifyShowcaseTrack(layers[2]!, mainId)).toBe("V2");
+  });
+
+  it("trims trailing empty canvas space and maps 1x steps to real seconds", () => {
+    const mockArtifact = {
+      artifactId: "test-trim",
+      canvas: { width: 1920, height: 1080, fps: 30, durationFrames: 8640 },
+      editableLayers: [
+        layer({ id: "v1", name: "主画面", kind: "video", startFrame: 0, durationFrames: 6000 }),
+        layer({ id: "cap-last", name: "最后一句", kind: "caption", startFrame: 5700, durationFrames: 300, width: 1200, height: 120 }),
+      ],
+    } as never;
+    const effFrames = resolveShowcaseContentDurationFrames(mockArtifact);
+    expect(effFrames).toBe(6000);
+    const steps = buildStepsFromArtifact(mockArtifact);
+    const last = steps.find((s) => s.clipId === "cap-last");
+    expect(last?.t).toBeCloseTo(190, 1);
+    expect(last ? last.clipStartPct + last.clipWidthPct : 0).toBeCloseTo(100, 1);
   });
 });

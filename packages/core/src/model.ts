@@ -32,6 +32,23 @@ export type ApprovalState = {
   scriptApprovedAt: string | null;
 };
 
+export const assetRoles = [
+  "host_aroll",
+  "voice_master",
+  "broll",
+  "motion_card",
+  "sfx",
+  "bgm",
+  "brand_overlay",
+  "deliverable_video_9x16",
+  "deliverable_video_16x9",
+  "cover_3x4",
+  "cover_4x3",
+  "other",
+] as const;
+
+export type AssetRole = (typeof assetRoles)[number];
+
 export type Asset = {
   id: string;
   kind: "image" | "video" | "audio";
@@ -39,6 +56,14 @@ export type Asset = {
   relativePath: string;
   mimeType: string;
   durationMs?: number | undefined;
+  role?: AssetRole | undefined;
+  sha256?: string | undefined;
+  width?: number | undefined;
+  height?: number | undefined;
+  fps?: number | undefined;
+  codec?: string | undefined;
+  hasAlpha?: boolean | undefined;
+  allowBakedMedia?: boolean | undefined;
 };
 
 export type Transform = {
@@ -195,6 +220,24 @@ export type Track = {
   muted: boolean;
 };
 
+export type JobEditabilityReportSummary = {
+  passed: boolean;
+  mode: "warn" | "strict";
+  metrics: {
+    captionEditableRatio: number;
+    motionParamEditableRatio: number;
+    bakedLayerRatio: number;
+  };
+  issues: Array<{
+    gate: "schema" | "motion_intake" | "timeline_invariant" | "editability";
+    code: string;
+    severity: "error" | "warning";
+    layerId?: string | undefined;
+    message: string;
+    suggestion: string;
+  }>;
+};
+
 export type Job = {
   id: string;
   type: "probe" | "render" | "digital-human";
@@ -206,6 +249,7 @@ export type Job = {
   startedAt?: string | undefined;
   finishedAt?: string | undefined;
   error?: { code: string; message: string; recovery?: string | undefined } | undefined;
+  editabilityReport?: JobEditabilityReportSummary | undefined;
 };
 
 export type TransformPatch = {

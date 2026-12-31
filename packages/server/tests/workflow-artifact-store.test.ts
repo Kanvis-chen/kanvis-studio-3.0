@@ -391,4 +391,71 @@ describe("ArtifactStore", () => {
     expect(html).toContain("Progress");
     expect(html).toContain("hf-seek");
   });
+
+  it("keeps newly created empty projects at editableLayers=[] and grants motion-component text editability", async () => {
+    const projectDir = await tempProject();
+    const store = new ArtifactStore(projectDir);
+    await store.write({
+      schemaVersion: "1",
+      artifactId: "artifact-empty-blank",
+      workflowId: "kanvis-desktop-studio",
+      mode: "avatar",
+      engine: "hyperframes",
+      projectDir: ".",
+      compositionId: "main",
+      sourceRevision: 1,
+      editRevision: 0,
+      status: "preview-ready",
+      capabilities: { preview: true, render: true, editableParameters: [] },
+      canvas: { width: 1920, height: 1080, fps: 30, durationFrames: 900 },
+      editableLayers: [],
+      outputs: [],
+      history: [],
+      redoStack: [],
+      updatedAt: "2026-12-17T00:00:00.000Z",
+    });
+    const { createVisualHyperProject } = await import("@visualhyper/core");
+    const emptyProj = createVisualHyperProject({ title: "空白工程" });
+    emptyProj.scenes = [{ id: "scene-01", name: "空场景", durationMs: 30_000, color: "#0b0d12", elements: [] }];
+    await writeFile(path.join(projectDir, "visualhyper.project.json"), JSON.stringify(emptyProj));
+
+    const loadedEmpty = (await store.load())!;
+    expect(loadedEmpty.artifact.editableLayers).toEqual([]);
+
+    // Motion component layers can update both text and motionProps
+    await store.addLayer({
+      baseRevision: loadedEmpty.artifact.editRevision,
+      layer: {
+        id: "fx-test",
+        name: "测试动效",
+        kind: "motion-component",
+        componentId: "TitleReveal",
+        text: "原标题",
+        motionProps: { title: "原标题", subtitle: "副标题" },
+        startFrame: 0,
+        durationFrames: 90,
+        x: 100,
+        y: 100,
+        width: 800,
+        height: 220,
+        rotation: 0,
+        opacity: 1,
+        visible: true,
+        locked: false,
+        allowedEdits: ["motionProps", "x", "y"],
+      },
+    });
+    const reloaded = (await store.load())!;
+    const motionLayer = reloaded.artifact.editableLayers.find((l) => l.id === "fx-test")!;
+    expect(motionLayer.allowedEdits).toContain("text");
+    const updated = await store.updateLayer({
+      baseRevision: reloaded.artifact.editRevision,
+      layerId: "fx-test",
+      patch: { text: "新标题", motionProps: { title: "新标题", subtitle: "副标题" } },
+    });
+    expect(updated.artifact.editableLayers.find((l) => l.id === "fx-test")).toMatchObject({
+      text: "新标题",
+      motionProps: { title: "新标题", subtitle: "副标题" },
+    });
+  });
 });

@@ -1,8 +1,26 @@
 import { z } from "zod";
 
-import { projectStatuses } from "./model.js";
+import { assetRoles, projectStatuses } from "./model.js";
 
 export const projectStatusSchema = z.enum(projectStatuses);
+export const assetRoleSchema = z.enum(assetRoles);
+
+export const assetSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["image", "video", "audio"]),
+  name: z.string().min(1),
+  relativePath: z.string(),
+  mimeType: z.string().min(1),
+  durationMs: z.number().int().positive().optional(),
+  role: assetRoleSchema.optional(),
+  sha256: z.string().min(8).max(128).optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  fps: z.number().positive().max(240).optional(),
+  codec: z.string().min(1).max(64).optional(),
+  hasAlpha: z.boolean().optional(),
+  allowBakedMedia: z.boolean().optional(),
+});
 
 const transformSchema = z.object({
   x: z.number().finite(),
@@ -122,6 +140,24 @@ const historyEntrySchema = z.object({
   inverseOperations: z.array(projectOperationSchema),
 });
 
+export const editabilityReportSchema = z.object({
+  passed: z.boolean(),
+  mode: z.enum(["warn", "strict"]),
+  metrics: z.object({
+    captionEditableRatio: z.number().min(0).max(1),
+    motionParamEditableRatio: z.number().min(0).max(1),
+    bakedLayerRatio: z.number().min(0).max(1),
+  }).strict(),
+  issues: z.array(z.object({
+    gate: z.enum(["schema", "motion_intake", "timeline_invariant", "editability"]),
+    code: z.string().min(1),
+    severity: z.enum(["error", "warning"]),
+    layerId: z.string().min(1).optional(),
+    message: z.string().min(1),
+    suggestion: z.string().min(1),
+  }).strict()),
+}).strict();
+
 export const jobSchema = z.object({
   id: z.string().min(1),
   type: z.enum(["probe", "render", "digital-human"]),
@@ -137,6 +173,7 @@ export const jobSchema = z.object({
     message: z.string().min(1),
     recovery: z.string().optional(),
   }).strict().optional(),
+  editabilityReport: editabilityReportSchema.optional(),
 }).strict();
 
 export const visualHyperProjectSchema = z.object({
@@ -162,14 +199,7 @@ export const visualHyperProjectSchema = z.object({
     style: z.enum(["knowledge-card", "editorial", "short-video"]),
   }),
   approvals: z.object({ coverApprovedAt: z.string().nullable(), scriptApprovedAt: z.string().nullable() }),
-  assets: z.array(z.object({
-    id: z.string().min(1),
-    kind: z.enum(["image", "video", "audio"]),
-    name: z.string().min(1),
-    relativePath: z.string(),
-    mimeType: z.string().min(1),
-    durationMs: z.number().int().positive().optional(),
-  })),
+  assets: z.array(assetSchema),
   scenes: z.array(z.object({
     id: z.string().min(1),
     name: z.string().min(1),
@@ -211,5 +241,5 @@ export const visualHyperProjectSchema = z.object({
 export const applyOperationsInputSchema = z.object({
   baseRevision: z.number().int().nonnegative(),
   label: z.string().max(200).default("Edit project"),
-  operations: z.array(projectOperationSchema).min(1).max(100),
+  operations: z.array(projectOperationSchema).min(1).max(10_000),
 });

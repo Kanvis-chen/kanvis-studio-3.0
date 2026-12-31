@@ -1,13 +1,25 @@
-import { afterEach, describe, expect, it } from "vitest";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { planCaptionsWithModel } from "../src/semantic-ai.js";
 
-const saved = { base: process.env.KANVIS_AI_BASE_URL, key: process.env.KANVIS_AI_API_KEY, model: process.env.KANVIS_AI_MODEL };
+const saved = {
+  base: process.env.KANVIS_AI_BASE_URL,
+  key: process.env.KANVIS_AI_API_KEY,
+  model: process.env.KANVIS_AI_MODEL,
+  cfg: process.env.KANVIS_AI_CONFIG_PATH,
+};
+
+beforeEach(() => {
+  process.env.KANVIS_AI_CONFIG_PATH = path.join(tmpdir(), `kanvis-ai-nonexistent-${process.pid}.json`);
+});
 
 afterEach(() => {
   if (saved.base === undefined) delete process.env.KANVIS_AI_BASE_URL; else process.env.KANVIS_AI_BASE_URL = saved.base;
   if (saved.key === undefined) delete process.env.KANVIS_AI_API_KEY; else process.env.KANVIS_AI_API_KEY = saved.key;
   if (saved.model === undefined) delete process.env.KANVIS_AI_MODEL; else process.env.KANVIS_AI_MODEL = saved.model;
+  if (saved.cfg === undefined) delete process.env.KANVIS_AI_CONFIG_PATH; else process.env.KANVIS_AI_CONFIG_PATH = saved.cfg;
 });
 
 describe("semantic caption model planner", () => {

@@ -26,8 +26,10 @@ export function pickMainVideoId(
   totalFrames: number,
 ): string | undefined {
   const videos = layers.filter((layer) => layer.kind === "video" && !layer.deleted);
-  const overlayName = /pip|画中画|broll|前景|抠像|fg_|inset/i;
+  const overlayName = /pip|画中画|broll|前景|抠像|fg_|inset|cam|人像/i;
   const heroes = videos.filter((layer) => {
+    const role = (layer.motionProps as Record<string, unknown> | undefined)?._trackRole;
+    if (role === "cam") return false;
     const name = `${layer.id} ${layer.name ?? ""}`;
     if (overlayName.test(name)) return false;
     return layer.width >= canvasW * 0.88 && layer.height >= canvasH * 0.88;

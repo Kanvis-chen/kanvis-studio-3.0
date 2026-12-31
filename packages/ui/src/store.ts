@@ -14,7 +14,16 @@ type PanelMode = "wizard" | "editor";
 type ConnectionState = "connecting" | "connected" | "demo" | "error";
 
 const isEmbedMode = () => typeof window !== "undefined" && Boolean(window.__VISUALHYPER_MCP_WIDGET__);
-export { isEmbedMode };
+const isDesktopHostMode = () => {
+  if (typeof window === "undefined") return false;
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    return qs.get("host") === "desktop" || qs.get("embed") === "1";
+  } catch {
+    return false;
+  }
+};
+export { isEmbedMode, isDesktopHostMode };
 
 /**
  * 轨道控件状态：mute（静音）/ hide（隐藏）/ solo（独奏）/ kind（所属桶）
@@ -85,11 +94,11 @@ export function projectSyncSignature(project: VisualHyperProject): string {
   return `${project.revision}|${jobs.join("|")}`;
 }
 
-/** Left panel resource tabs — JianYing + AI IDE style: 素材/特效/模板/图层/代码流/AI */
-type ResourceTab = "media" | "effects" | "templates" | "layers" | "code" | "ai";
+/** Left-rail tools: 素材 / 粗剪 / 人像 / 特效 / 背景 / 字幕 / 声音 */
+export type ResourceTab = "media" | "roughcut" | "camera" | "effects" | "background" | "captions" | "audio";
 
-/** Right panel inspector mode — context-sensitive */
-type InspectorMode = "layer" | "project" | "history";
+/** Legacy inspector mode kept for store compatibility (right panel removed in SpaceCut layout) */
+type InspectorMode = "layer" | "review" | "cuts" | "project" | "history";
 
 // ── Timeline-only state (spec 4.5 v1.1) ──────────────────────────────
 // 注意：这些字段与现有 `zoom`（预览画布 0.6-2 缩放）语义不同，不可合并。
@@ -169,9 +178,29 @@ type EditorState = {
   timelineHeight: number;
   trackHeaderWidth: number;
   isHandToolActive: boolean;
+  /** 剪映同款时间轴工具：select (A 选择箭头) | split (B 分割剃刀) */
+  timelineTool: "select" | "split";
+  /** 时间轴悬停参考线与预览联动（默认关闭，避免选择模式下一直有一条线跟着鼠标） */
+  hoverPreviewEnabled: boolean;
   playbackSpeed: number;
+  // 画布外观（背景与构图：原创渐变/纯色/自定义图 + 视频边距 + 视频圆角 + 立体投影）
+  canvasBackdrop: string;
+  canvasBackdropCustomUrl: string | null;
+  canvasRoundedPadding: boolean;
+  videoPadding: number;
+  videoRadius: number;
+  videoShadow: boolean;
+  /** 画布画面填充模式：contain(完整居中露背景) / cover(铺满) / blur(模糊背景) / backdrop(壁纸衬底) */
+  canvasFillMode: "cover" | "blur" | "backdrop" | "contain";
   // 用户在播放中手动滚动时间线时让位（H17），重新播放时恢复跟随
   manualScrollOverride: boolean;
+  setCanvasBackdrop: (backdrop: string) => void;
+  setCanvasBackdropCustomUrl: (url: string | null) => void;
+  setCanvasRoundedPadding: (enabled: boolean) => void;
+  setVideoPadding: (px: number) => void;
+  setVideoRadius: (px: number) => void;
+  setVideoShadow: (enabled: boolean) => void;
+  setCanvasFillMode: (mode: "cover" | "blur" | "backdrop" | "contain") => void;
   setTimelineZoom: (zoom: number | ((prev: number) => number), anchor?: { timeSec: number; viewportX: number }) => void;
   setSelectedCaptions: (ids: string[], additive?: boolean) => void;
   clearSelection: () => void;
@@ -179,6 +208,9 @@ type EditorState = {
   setTimelineHeight: (height: number) => void;
   setTrackHeaderWidth: (width: number) => void;
   setHandToolActive: (active: boolean) => void;
+  setTimelineTool: (tool: "select" | "split") => void;
+  setHoverPreviewEnabled: (enabled: boolean) => void;
+  toggleHoverPreviewEnabled: () => void;
   setPlaybackSpeed: (speed: number) => void;
   setManualScrollOverride: (override: boolean) => void;
   setMode: (mode: PanelMode) => void;
@@ -233,7 +265,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   resourceTab: "media",
   inspectorMode: "layer",
   leftPanelVisible: true,
-  rightPanelVisible: true,
+  rightPanelVisible: false,
   aiPanelOpen: false,
   aiMessages: [],
   toasts: [],
@@ -245,8 +277,39 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   timelineHeight: initialLayout.timelineHeight,
   trackHeaderWidth: initialLayout.trackHeaderWidth,
   isHandToolActive: false,
+  timelineTool: "select",
+  hoverPreviewEnabled: false,
   playbackSpeed: 1,
+  canvasBackdrop: "solid-dark",
+  canvasBackdropCustomUrl: null,
+  canvasRoundedPadding: false,
+  videoPadding: 0,
+  videoRadius: 0,
+  videoShadow: true,
+  canvasFillMode: "contain",
   manualScrollOverride: false,
+  setCanvasBackdrop: (canvasBackdrop) => set((state) => ({
+    canvasBackdrop,
+    canvasRoundedPadding: canvasBackdrop !== "solid-dark" ? true : state.videoPadding > 0,
+  })),
+  setCanvasBackdropCustomUrl: (canvasBackdropCustomUrl) => set((state) => ({
+    canvasBackdropCustomUrl,
+    ...(canvasBackdropCustomUrl ? { canvasBackdrop: "custom-image", canvasRoundedPadding: true } : {}),
+  })),
+  setCanvasRoundedPadding: (canvasRoundedPadding) => set((state) => ({
+    canvasRoundedPadding,
+    videoPadding: canvasRoundedPadding ? Math.max(48, state.videoPadding) : 0,
+    videoRadius: canvasRoundedPadding ? Math.max(20, state.videoRadius) : 0,
+  })),
+  setVideoPadding: (px) => set({
+    videoPadding: Math.max(0, Math.min(220, Math.round(px))),
+    canvasRoundedPadding: px > 0,
+  }),
+  setVideoRadius: (px) => set({
+    videoRadius: Math.max(0, Math.min(48, Math.round(px))),
+  }),
+  setVideoShadow: (videoShadow) => set({ videoShadow }),
+  setCanvasFillMode: (canvasFillMode) => set({ canvasFillMode }),
   setTimelineZoom: (zoom, _anchor) => {
     // 锚点位置由组件自行消费 anchor 调整 scrollLeft（store 只负责状态）。
     // 支持 number | (prev => number) 两种调用形式，兼容原 useState 风格。
@@ -272,7 +335,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const cur = get();
     savePersistedLayout({ timelineHeight: cur.timelineHeight, trackHeaderWidth: clamped });
   },
-  setHandToolActive: (active) => set({ isHandToolActive: active }),
+  setHandToolActive: (active) => set({ isHandToolActive: active, ...(active ? { timelineTool: "select" as const } : {}) }),
+  setTimelineTool: (timelineTool) => set({ timelineTool, ...(timelineTool === "split" ? { isHandToolActive: false } : {}) }),
+  setHoverPreviewEnabled: (hoverPreviewEnabled) => set({ hoverPreviewEnabled }),
+  toggleHoverPreviewEnabled: () => set((state) => ({ hoverPreviewEnabled: !state.hoverPreviewEnabled })),
   setPlaybackSpeed: (speed) => set({ playbackSpeed: Math.min(8, Math.max(0.25, speed)) }),
   setManualScrollOverride: (override) => set({ manualScrollOverride: override }),
   setMode: (mode) => set({ mode }),

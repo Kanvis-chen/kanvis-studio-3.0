@@ -23,7 +23,7 @@ export function lintComposition(artifact: VisualArtifact, knownAssetIds?: Readon
     // 旧 HyperFrames 工程的媒体可直接由 engine HTML 管理；只有显式绑定了 assetId，且拿到了项目素材表时才判定丢失。
     if (["video", "audio", "image"].includes(layer.kind) && layer.assetId && knownAssetIds && !knownAssetIds.has(layer.assetId)) push({ level: "error", rule: "missing-asset", layerId: layer.id, message: `${name} 绑定的素材已不存在` });
     const adapterRuntime = layer.motionProps?._runtime;
-    const adapterBacked = typeof layer.motionProps?._sourceHash === "string" && (adapterRuntime === "remotion-tsx" || adapterRuntime === "adu-motion-video");
+    const adapterBacked = typeof layer.motionProps?._sourceHash === "string" && adapterRuntime === "remotion-tsx";
     if (layer.kind === "motion-component" && !MOTION_CATALOG.some((item) => item.id === layer.componentId) && !adapterBacked) push({ level: "error", rule: "unknown-component", layerId: layer.id, message: `${name} 的动效组件未注册` });
     const text = String(layer.text ?? layer.motionProps?.title ?? "").trim();
     if (["text", "caption", "motion-component"].includes(layer.kind) && !text) push({ level: "error", rule: "empty-text", layerId: layer.id, message: `${name} 文案为空` });

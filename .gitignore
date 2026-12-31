@@ -30,6 +30,21 @@ Thumbs.db
 # 副本目录(含本机路径、商业文档、.env,禁止入库)
 visualhyper-codex-panel/
 
+# 闭源桌面商业壳、内部遥测、内部 PRD 与打包产物（严禁推入开源 MIT 仓库）
+desktop/
+发布/
+cloud-telemetry/
+docs/企业级PRD与开发计划_*
+docs/开发计划_*
+demo/kanvis-beta-promo-16x9/
+demo/kanvis-beta-promo-9x16/
+demo/workbuddy-wechat-autoedit/
+demo/**/.visualhyper/review-handoff.json
+demo/**/.visualhyper/reviews.json
+sample-video-project/.hyperframes/
+sample-video-project/assets/
+sample-video-project/renders/
+
 # 环境变量
 .env
 .env.*

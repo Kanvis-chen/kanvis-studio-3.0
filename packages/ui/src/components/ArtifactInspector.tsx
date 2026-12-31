@@ -396,37 +396,71 @@ export function ArtifactInspector({ artifact, layer, selectedLayerCount, onDraft
         )
       : null}
 
-    {layer.kind === "motion-component" ? section("text", "artifact-motion-panel", <Sparkles size={14} />, motionItem?.source === "external-motion-pack" ? "动效场景" : "动效组件", motionItem?.name ?? layer.componentId ?? "未选择",
+    {layer.kind === "motion-component" ? section("text", "artifact-motion-panel", <Sparkles size={14} />, "动效组件", motionItem?.name ?? layer.componentId ?? "未选择",
       <div className="artifact-layer-field-stack">
-        <label className="artifact-layer-field"><span>场景</span><input readOnly value={motionItem?.name ?? layer.componentId ?? ""} /></label>
-        {motionItem?.source === "external-motion-pack" ? <>
-          <label className="artifact-layer-field"><span>成熟度</span><input readOnly value={String((layer.motionProps ?? {})._status === "stable" ? "稳定" : "候选")} /></label>
-          <label className="artifact-layer-field"><span>接续方式</span><input readOnly value={motionItem.entryMode === "independent" ? "独立场景" : "组合场景"} /></label>
-        </> : null}
+        <label className="artifact-layer-field"><span>组件</span><input readOnly value={motionItem?.name ?? layer.componentId ?? ""} /></label>
         <label className="artifact-layer-field"><span>底板不透明度</span><input max={1} min={0} step={0.05} type="range" value={layer.backgroundOpacity ?? 0.82} onChange={(event) => { const value = Number(event.target.value); updateDraft({ ...draftRef.current!, backgroundOpacity: value }); void onCommit(layer.id, { backgroundOpacity: value }); }} /></label>
-        {Object.entries(motionItem?.propsSchema ?? ((layer.motionProps ?? {})._propsSchema as Record<string, { type: string; label?: string; default?: unknown }> | undefined) ?? {}).filter(([key]) => !key.startsWith("_")).map(([key, schema]) => (
-          <label className="artifact-layer-field" key={key}>
-            <span>{schema.label ?? key}</span>
-            {key === "lines" ? <textarea
-              rows={5}
-              value={String((layer.motionProps ?? {})[key] ?? schema.default ?? "")}
-              onChange={(event) => {
-                const next = { ...(layer.motionProps ?? {}), [key]: event.target.value };
-                updateDraft({ ...draftRef.current!, motionProps: next });
-                void onCommit(layer.id, { motionProps: next });
-              }}
-            /> : <input
-              placeholder={["image", "video", "talk", "sequence", "wall-sprites"].includes(schema.type) ? "项目内素材路径" : undefined}
-              type={schema.type === "color" ? "color" : schema.type === "number" ? "number" : "text"}
-              value={String((layer.motionProps ?? {})[key] ?? schema.default ?? "")}
-              onChange={(event) => {
-                const next = { ...(layer.motionProps ?? {}), [key]: schema.type === "number" ? Number(event.target.value) : event.target.value };
-                updateDraft({ ...draftRef.current!, motionProps: next });
-                void onCommit(layer.id, { motionProps: next });
-              }}
-            />}
-          </label>
-        ))}
+        {Object.entries(motionItem?.propsSchema ?? ((layer.motionProps ?? {})._propsSchema as Record<string, { type: string; label?: string; default?: unknown; maxLength?: number; options?: Array<string | { label: string; value: string }>; min?: number; max?: number; step?: number }> | undefined) ?? {}).filter(([key]) => !key.startsWith("_")).map(([key, schema]) => {
+          const curVal = (layer.motionProps ?? {})[key] ?? schema.default ?? "";
+          const commitProp = (nextVal: unknown) => {
+            const baseMp = (layer.motionProps ?? {}) as Record<string, unknown>;
+            const next: Record<string, unknown> = {
+              ...baseMp,
+              [key]: nextVal,
+              ...(baseMp._runtime === "remotion-tsx" ? { _dirty: true } : {}),
+            };
+            updateDraft({ ...draftRef.current!, motionProps: next });
+            void onCommit(layer.id, { motionProps: next });
+          };
+          if (schema.type === "boolean") {
+            return (
+              <label className="artifact-layer-field artifact-layer-field-check" key={key}>
+                <span>{schema.label ?? key}</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(curVal)}
+                  onChange={(event) => commitProp(event.target.checked)}
+                />
+              </label>
+            );
+          }
+          if (schema.type === "select" && Array.isArray(schema.options)) {
+            return (
+              <label className="artifact-layer-field" key={key}>
+                <span>{schema.label ?? key}</span>
+                <select
+                  value={String(curVal)}
+                  onChange={(event) => commitProp(event.target.value)}
+                >
+                  {schema.options.map((opt) => {
+                    const val = typeof opt === "string" ? opt : opt.value;
+                    const lbl = typeof opt === "string" ? opt : opt.label;
+                    return <option key={val} value={val}>{lbl}</option>;
+                  })}
+                </select>
+              </label>
+            );
+          }
+          const useTextarea = key === "lines" || (schema.maxLength !== undefined && schema.maxLength > 60);
+          return (
+            <label className="artifact-layer-field" key={key}>
+              <span>{schema.label ?? key}</span>
+              {useTextarea ? <textarea
+                rows={key === "lines" ? 5 : 3}
+                value={String(curVal)}
+                onChange={(event) => commitProp(event.target.value)}
+              /> : <input
+                placeholder={["image", "video", "talk", "sequence", "wall-sprites"].includes(schema.type) ? "项目内素材路径" : undefined}
+                type={schema.type === "color" ? "color" : schema.type === "number" ? "number" : "text"}
+                min={schema.type === "number" ? schema.min : undefined}
+                max={schema.type === "number" ? schema.max : undefined}
+                step={schema.type === "number" ? schema.step : undefined}
+                value={String(curVal)}
+                onChange={(event) => commitProp(schema.type === "number" ? Number(event.target.value) : event.target.value)}
+              />}
+            </label>
+          );
+        })}
       </div>
     ) : null}
 

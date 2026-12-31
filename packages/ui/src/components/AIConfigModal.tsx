@@ -2,8 +2,10 @@ import { CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, RefreshCw, Sparkles,
 import { useEffect, useState, type FormEvent } from "react";
 
 import { fetchAIModels, saveAIConfig, testAIConfig, type PublicAIRelayConfig } from "../api";
+import { KANVIS_MAXAPI_URL } from "../website";
 
 const RELAY_PRESETS = [
+  { id: "maxapi", label: "⚡ MaxAPI 国内直连（推荐）", baseUrl: "https://maxapi.vip/v1", model: "gemini-4-carbon", hint: "免海外卡按量计费，一套 Key 兼容 Gemini 4 / Claude / GPT / DeepSeek，充几块钱即可跑通" },
   { id: "custom", label: "自定义中转站 (OneAPI / NewAPI)", baseUrl: "", model: "gpt-4o-mini", hint: "填入你的中转站域名 + /v1（如 https://api.xxx.com/v1）" },
   { id: "deepseek", label: "DeepSeek 官方直连", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat", hint: "国内直连极快，性价比极高，支持 JSON 剪辑指令" },
   { id: "qwen", label: "通义千问 (阿里云百炼)", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", hint: "使用阿里云百炼 API Key，中文理解与改写稳定" },
@@ -26,6 +28,7 @@ export function AIConfigModal({
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [modelName, setModelName] = useState("");
   const [model, setModel] = useState("gpt-4o-mini");
   const [models, setModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
@@ -38,6 +41,7 @@ export function AIConfigModal({
     setPreset(initialConfig?.preset || "custom");
     setBaseUrl(initialConfig?.baseUrl || "");
     setModel(initialConfig?.model || "gpt-4o-mini");
+    setModelName(initialConfig?.modelName || initialConfig?.model || "");
     setApiKey("");
     setFeedback(null);
   }, [open, initialConfig]);
@@ -113,6 +117,7 @@ export function AIConfigModal({
         baseUrl: baseUrl.trim(),
         ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
         model: model.trim(),
+        modelName: (modelName.trim() || model.trim()),
         preset,
       });
       onSaved(saved);
@@ -166,14 +171,19 @@ export function AIConfigModal({
               </button>
             ))}
           </div>
-          <p className="ai-config-hint">{activePreset.hint}</p>
+          <p className="ai-config-hint">
+            {activePreset.hint}{" "}
+            <a href={KANVIS_MAXAPI_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#60a5fa", fontWeight: 700, textDecoration: "underline", marginLeft: 4 }}>
+              没有 Key？1 分钟注册 MaxAPI ↗
+            </a>
+          </p>
 
           <label className="ai-config-field">
-            <span>中转站地址（Base URL）</span>
+            <span>① 接口链接（Base URL）</span>
             <input
               type="url"
               required
-              placeholder="https://你的中转站域名/v1"
+              placeholder="https://你的接口域名/v1"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
             />
@@ -181,7 +191,7 @@ export function AIConfigModal({
 
           <label className="ai-config-field">
             <div className="ai-config-label-row">
-              <span>API Key / 卡密令牌</span>
+              <span>② API 密钥（API Key）</span>
               {initialConfig?.hasApiKey ? (
                 <em className="ai-key-saved">已存：{initialConfig.apiKeyPreview}（留空保持不变）</em>
               ) : null}
@@ -189,7 +199,7 @@ export function AIConfigModal({
             <div className="ai-config-input-wrap">
               <input
                 type={showKey ? "text" : "password"}
-                placeholder={initialConfig?.hasApiKey ? "留空则继续使用已保存令牌，或粘贴新 Key 覆盖" : "sk-..."}
+                placeholder={initialConfig?.hasApiKey ? "留空则继续使用已保存密钥，或粘贴新密钥覆盖" : "sk-..."}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
               />
@@ -199,11 +209,21 @@ export function AIConfigModal({
             </div>
           </label>
 
+          <label className="ai-config-field">
+            <span>③ 模型名称（显示别名，选填）</span>
+            <input
+              type="text"
+              placeholder="例如：主力剪片 Gemini 2.5 / DeepSeek V3"
+              value={modelName}
+              onChange={(e) => setModelName(e.target.value)}
+            />
+          </label>
+
           <div className="ai-config-field">
             <div className="ai-config-label-row">
-              <span>模型名称（Model ID）</span>
+              <span>③ 模型 ID（实际调用 Model ID）</span>
               <button type="button" className="ai-fetch-models-btn" disabled={loadingModels} onClick={() => void handleFetchModels()}>
-                <RefreshCw size={12} className={loadingModels ? "spin" : ""} /> {loadingModels ? "拉取中…" : "拉取模型"}
+                <RefreshCw size={12} className={loadingModels ? "spin" : ""} /> {loadingModels ? "拉取中…" : "从接口拉取模型列表"}
               </button>
             </div>
             <input

@@ -42,6 +42,7 @@ export class ArtifactWatcher {
       if (!shouldAcceptArtifact(this.current?.artifact, incoming.artifact)) return this.current;
       const changed = !this.current
         || incoming.artifact.sourceRevision !== this.current.artifact.sourceRevision
+        || incoming.artifact.editRevision !== this.current.artifact.editRevision
         || incoming.artifact.updatedAt !== this.current.artifact.updatedAt
         || incoming.artifact.status !== this.current.artifact.status;
       this.current = incoming;

@@ -4,6 +4,7 @@ import { mkdir, rm } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
+import { resolveH264EncoderArgs } from "@visualhyper/hyperframes-adapter";
 
 export type ShowcaseExportInput = {
   baseUrl: string;
@@ -264,7 +265,8 @@ async function runExport(job: ShowcaseExportJob, input: ShowcaseExportInput): Pr
       throw new Error("演示画布初始化超时，请确认项目已加载完成。");
     }
 
-    // Spawn FFmpeg pipe encoder
+    // Spawn FFmpeg pipe encoder (auto-detect LGPL hardware/OpenH264 encoder)
+    const { args: videoEncoderArgs } = await resolveH264EncoderArgs("high", ffmpegBin);
     ffmpegProc = spawn(
       ffmpegBin,
       [
@@ -280,14 +282,7 @@ async function runExport(job: ShowcaseExportJob, input: ShowcaseExportInput): Pr
         String(fps),
         "-i",
         "pipe:0",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-crf",
-        "19",
-        "-pix_fmt",
-        "yuv420p",
+        ...videoEncoderArgs,
         "-movflags",
         "+faststart",
         outPath,

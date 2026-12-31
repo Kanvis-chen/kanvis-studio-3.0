@@ -1,10 +1,12 @@
 export class DomainError extends Error {
   readonly code: string;
+  readonly statusCode?: number | undefined;
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, statusCode?: number) {
     super(message);
     this.name = "DomainError";
     this.code = code;
+    if (statusCode !== undefined) this.statusCode = statusCode;
   }
 }
 
