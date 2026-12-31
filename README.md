@@ -3,12 +3,17 @@
 > Local-first, browser-based AI video editing workbench with auto-editing skills, a multi-track NLE timeline, built-in SVG motion catalog, AI-assisted caption editing, and pluggable render engines.
 
 <p align="center">
+  <a href="https://github.com/Kanvis-chen/kanvis-studio-updates/releases/latest"><strong>⚡ 一键下载免费桌面完整版（Windows / Mac）</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://kanvis-chen.github.io/kanvis-site/"><strong>🌐 官方网站 (Kanvis Site)</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/Kanvis-chen/kanvis-studio-3.0/releases/tag/demo-videos-v3"><strong>📦 3.0 高清演示合集</strong></a>
   &nbsp;·&nbsp;
   <a href="https://x.com/kanvis_chen"><strong>𝕏 @kanvis_chen</strong></a>
 </p>
+
+> **⚡ 不想折腾 Node / pnpm 环境？直接下载免费桌面完整版：**
+> 前往 **[Kanvis Studio 桌面版 Releases（Windows / macOS 一键安装）](https://github.com/Kanvis-chen/kanvis-studio-updates/releases/latest)** 或 **[Kanvis 官方网站](https://kanvis-chen.github.io/kanvis-site/)** —— 免配环境、双击即用，自带完整多轨剪辑、离线语音字幕与人声降噪、内置 AI 剪辑对话与画布批注、多版本 A/B 剪辑对比、双轨微距录屏与无水印 1080P 导出，支持自由配置自有 API 或零费用直连本机 CLI Agent。
 
 Kanvis Studio is the standalone editing workbench that powers [Kanvis Video](https://github.com/Kanvis-chen/kanvis-video). It can also be embedded into other applications (Codex plugin, Obsidian plugin coming soon, or any web app via the MCP/HTTP API).
 
@@ -161,7 +166,7 @@ We are building an Obsidian plugin that embeds Kanvis Studio directly in your va
 This workbench focuses on editing. It intentionally does not include:
 
 - Customer/project management, batch queues, billing, or publishing
-- Commercial CapCut/JianYing draft-package importers
+- Proprietary third-party NLE draft-package importers
 - Private template packs or client assets
 - Hosted infrastructure or managed production service
 
@@ -179,7 +184,7 @@ pnpm dev         # start dev server with HMR
 
 ## 桌面安装包与开源边界
 
-本仓库（`packages/` 核心工作台引擎、协议与 MCP 服务）遵循 **MIT 协议** 开源，持续同步核心能力迭代；同时提供免配环境、双击即用的桌面客户端安装包：
+本仓库（`packages/` 核心工作台引擎、协议与 MCP 服务）遵循 **Apache License 2.0** 协议开源，持续同步核心能力迭代；同时提供免配环境、双击即用的桌面客户端安装包：
 
 - **最新桌面版下载**：前往 [Kanvis Studio Releases](https://github.com/Kanvis-chen/kanvis-studio-updates/releases/latest) 或访问 [Kanvis 官方网站](https://kanvis-chen.github.io/kanvis-site/)
 - **免费开放核心能力**：完整多轨剪辑、专业快捷键、离线语音识别字幕与人声降噪、内置 AI 对话与画布批注、双比例封面、多版本 A/B 剪辑对比、以及无水印 MP4 导出。
@@ -196,4 +201,4 @@ pnpm dev         # start dev server with HMR
 
 ## License
 
-MIT. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency and reference notices.
+Apache License 2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for license, trademark, and third-party dependency notices.

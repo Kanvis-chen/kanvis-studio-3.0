@@ -17,7 +17,7 @@ Publish the basic Kanvis Studio editing workbench as reproducible source code: c
 
 ## Decision
 
-Open the basic workbench source under MIT. Keep engine and host integrations behind packages and adapters. Do not include dependency folders, build output, credentials, user projects, client media, commercial links, private operational documents, customer project management, batch queues, account operations, private templates, or managed delivery systems.
+Open the basic workbench source under Apache-2.0. Keep engine and host integrations behind packages and adapters. Do not include dependency folders, build output, credentials, user projects, client media, commercial links, private operational documents, customer project management, batch queues, account operations, private templates, or managed delivery systems.
 
 ## Rejected alternatives
 

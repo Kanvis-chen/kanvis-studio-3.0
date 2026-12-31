@@ -1,6 +1,7 @@
 {
   "name": "kanvis-studio",
   "version": "0.3.0",
+  "license": "Apache-2.0",
   "description": "Local-first, browser-based video editing workbench with a CapCut-aligned timeline",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
