@@ -93,13 +93,13 @@ pnpm build
 pnpm start
 ```
 
-`pnpm start` opens the browser workbench and **automatically loads** the bundled tutorial film at `demo/kanvis-tutorial-promo`:
+`pnpm start` opens the browser workbench and **automatically loads** the bundled AI auto-edit demo at `demo/workbuddy-wechat-autoedit`:
 
-- Timeline already contains the talking-head underlay plus **code-based, draggable, editable** motion-component layers
-- Press play / Space to watch the cut without creating anything
-- The monitor button **全屏演示导出** is this film: it shows a live thumbnail of the current preview and opens the fullscreen code-to-timeline demo
+- Timeline already contains the 1080p WorkBuddy WeChat walkthrough underlay, **99 synced zero-typo captions**, and **10 Kanvis original SVG motion-component cards**
+- Press play / Space to watch the full cut directly without creating anything
+- The monitor button **全屏演示导出** opens the fullscreen code-to-timeline AI auto-edit demo (`WorkBuddy 1080p`)
 - Template center lists the official motion templates; each can be previewed and applied onto the timeline
-- `pnpm start:50fx` still opens the 50-lens catalog project at `demo/50fx-showcase`
+- `pnpm start:50fx` opens the 50-shot showcase project at `demo/50fx-showcase`
 
 The terminal prints the local URL (typically `http://127.0.0.1:19450/`).
 
