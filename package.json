@@ -2,7 +2,7 @@
   "name": "kanvis-studio",
   "version": "0.3.0",
   "license": "Apache-2.0",
-  "description": "Local-first, browser-based video editing workbench with a CapCut-aligned timeline",
+  "description": "Local-first, browser-based AI video editing workbench with a multi-track NLE timeline",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "engines": {

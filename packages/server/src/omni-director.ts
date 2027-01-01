@@ -2095,11 +2095,14 @@ export async function executeOmniDirectorCommand(
     selectedLayerId?: string | undefined;
     history?: Array<{ role: "user" | "assistant"; text: string }> | undefined;
     source?: string | undefined;
+    reasoningEffort?: "low" | "medium" | "high" | "xhigh" | undefined;
+    approvalMode?: "plan" | "standard" | "full" | undefined;
     refImages?: string[] | undefined;
     attachments?: Array<{ name?: string | undefined; kind?: string | undefined; filePath?: string | undefined }> | undefined;
   },
 ) {
   const rawMsg = input.message.trim();
+  const isPlanOnly = input.approvalMode === "plan";
   const resolved = await ensureEditableArtifact(services);
   const project = await services.store.load();
   const before = resolved.artifact;
@@ -2109,7 +2112,16 @@ export async function executeOmniDirectorCommand(
   if (rawMsg.startsWith("/")) {
     const [cmd, ...rest] = rawMsg.slice(1).split(/\s+/);
     const arg = rest.join(" ").trim();
-    switch ((cmd ?? "").toLowerCase()) {
+    const cmdLower = (cmd ?? "").toLowerCase();
+    if (isPlanOnly && ["undo", "redo", "ratio", "aspect", "denoise", "clap-cut", "auto-cut"].includes(cmdLower)) {
+      return {
+        ok: true,
+        reply: `当前处于「只提方案（只读）」权限模式，已拦截会修改工程的斜杠指令 /${cmdLower}。如需直接改轴，请先将左下角权限切换为「标准剪辑」或「完全访问权限」。`,
+        executed: [],
+        revision: before.editRevision,
+      };
+    }
+    switch (cmdLower) {
       case "undo": {
         const after = await services.artifacts.undoEdit();
         services.notify("artifact", { artifactId: after.artifact.artifactId, editRevision: after.artifact.editRevision });
@@ -2202,6 +2214,9 @@ export async function executeOmniDirectorCommand(
     "- 用户要求改画面、加特效、调整动效时间线（提前/延后/拉长/缩短）、改动效文案配色参数、换比例、去噪音、剪气口、删片段、打标记时，必须生成对应 actions（调时间线优先用 retime_layer，改参数用 update_layer）真实落地，不要只回答空话。",
     "- 修改 motionProps 时严禁传入以 _ 开头的内部系统键。",
     "- 若用户询问当前工程有什么图层、时长多少、待处理审片有哪些，请直接读取上下文数据精准回答，actions 留空 []。",
+    ...(isPlanOnly
+      ? ["- 当前处于「只提方案（只读）」权限模式：严禁生成任何修改时间轴、图层或音频的 actions，actions 必须为空数组 []，仅用中文输出精准分析与可执行剪辑方案。"]
+      : []),
     ...(Array.isArray(input.refImages) && input.refImages.length > 0
       ? ["- 用户本次附带了参考图片或参考视频关键帧，请直接结合视觉画面中的配色、字体排版、构图比例与动效风格回应并生成对应剪辑 actions。"]
       : []),
@@ -2231,6 +2246,7 @@ export async function executeOmniDirectorCommand(
     systemPrompt,
     userPayload: contextPayload,
     ...(Array.isArray(input.refImages) && input.refImages.length > 0 ? { images: input.refImages } : {}),
+    ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
     schema: omniPlanResponseSchema,
     temperature: 0.2,
     timeoutMs: 42_000,
@@ -2249,7 +2265,8 @@ export async function executeOmniDirectorCommand(
   const executed: string[] = [];
   let current = await ensureEditableArtifact(services);
 
-  for (const act of planRes.data.actions) {
+  const actionsToRun = isPlanOnly ? [] : planRes.data.actions;
+  for (const act of actionsToRun) {
     try {
       switch (act.type) {
         case "update_layer": {

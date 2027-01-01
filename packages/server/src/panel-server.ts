@@ -1838,6 +1838,7 @@ export async function startPanelServer(options: { projectDir: string; port?: num
             history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(3_000) })).max(12).optional(),
             source: z.string().max(64).optional(),
             reasoningEffort: z.enum(["low", "medium", "high", "xhigh"]).optional(),
+            approvalMode: z.enum(["plan", "standard", "full"]).optional(),
             refImages: z.array(z.string().max(500_000)).max(6).optional(),
             attachments: z.array(z.object({
               name: z.string().max(260).optional(),
