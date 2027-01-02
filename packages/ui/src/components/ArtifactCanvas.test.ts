@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCaptionAtFrame, buildMotionTextPatch, extractMotionPrimaryText, resolvePreviewMediaUrl } from "./ArtifactCanvas";
+import { activeCaptionAtFrame, buildMotionTextPatch, extractMotionPrimaryText, isVideoAssetPotentiallyTransparent, resolvePreviewMediaUrl } from "./ArtifactCanvas";
 
 describe("resolvePreviewMediaUrl", () => {
   it("resolves project media against the preview origin", () => {
@@ -68,5 +68,17 @@ describe("motion-component inline text editing helpers", () => {
     expect(patch).toEqual({
       motionProps: { title: "改后标题" },
     });
+  });
+});
+
+describe("isVideoAssetPotentiallyTransparent", () => {
+  it("flags WebM / MOV / alpha / overlay assets so playback occlusion never hides underlay tracks", () => {
+    expect(isVideoAssetPotentiallyTransparent({ relativePath: "assets/asset-brandoverlay-345fc5ff67d5.webm", name: "03_瑞士极简红黑_前景.webm", mimeType: "video/webm" })).toBe(true);
+    expect(isVideoAssetPotentiallyTransparent({ relativePath: "assets/host.mov", name: "真人透明抠像.mov", mimeType: "video/quicktime" })).toBe(true);
+  });
+
+  it("treats standard opaque MP4 B-roll as non-transparent", () => {
+    expect(isVideoAssetPotentiallyTransparent({ relativePath: "assets/asset-broll-519d922eb54e.mp4", name: "03_瑞士极简红黑_后景.mp4", mimeType: "video/mp4" })).toBe(false);
+    expect(isVideoAssetPotentiallyTransparent(null)).toBe(false);
   });
 });

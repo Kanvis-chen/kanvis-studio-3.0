@@ -787,7 +787,8 @@ export function ArtifactCanvas({
               return { layer, orderIndex, zIndex };
             });
 
-          // 播放时跳过被上层不透明全屏视频完全遮挡的底层视频解码，减少并发硬件解码负载
+          // 播放时跳过被上层真正不透明的全屏视频完全遮挡的底层视频解码，减少并发硬件解码负载；
+          // 但绝不将带 Alpha 透明通道的 .webm / .mov / 抠像 / 前景叠加视频误判为不透明遮挡层！
           let maxOpaqueFullFrameVideoZ = -1;
           if (playing) {
             for (const item of activeRenderItems) {
@@ -801,7 +802,10 @@ export function ArtifactCanvas({
                 && l.opacity >= 0.99
                 && !(parseFloat(String(l.borderRadius ?? "0")) > 0)
               ) {
-                if (item.zIndex > maxOpaqueFullFrameVideoZ) maxOpaqueFullFrameVideoZ = item.zIndex;
+                const itemAsset = l.assetId ? assets.find((a) => a.id === l.assetId) : undefined;
+                if (!isVideoAssetPotentiallyTransparent(itemAsset) && item.zIndex > maxOpaqueFullFrameVideoZ) {
+                  maxOpaqueFullFrameVideoZ = item.zIndex;
+                }
               }
             }
           }
@@ -1904,4 +1908,12 @@ function MagnifierLensOverlay({
       />
     </div>
   );
+}
+
+export function isVideoAssetPotentiallyTransparent(
+  asset?: Pick<Asset, "relativePath" | "name" | "mimeType"> | null,
+): boolean {
+  if (!asset) return false;
+  const ref = `${asset.relativePath ?? ""} ${asset.name ?? ""} ${asset.mimeType ?? ""}`.toLowerCase();
+  return /\.(webm|mov)\b|video\/webm|video\/quicktime|alpha|matte|transparent|抠像|透明|overlay|brandoverlay/i.test(ref);
 }
